@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es" id="root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#007A35">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TT Campo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TT Campo — Field Events Kanban</title>
+<meta name="claude:search" content="Bilingual ES/EN Kanban board for TT Campo field events (Doble TT Argentina). Shows events by type (Failure, Maintenance, Commissioning, Follow-up, Technical Query, Other) with machine cards by serial number. Filterable by machine, drag-and-drop, language toggle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --g:#007A35;--g2:#00A84F;--g3:#00D066;
+  --y:#FFD200;--yo:#F3A800;
+  --b:#060908;--s2:#131A14;--s3:#1B251C;--l:#1E2B20;
+  --t:#E8F0E9;--t2:#A8BFAA;--t3:#6A8A6D;
+  --r:#E53E3E;--r2:rgba(229,62,62,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--b);color:var(--t);font-family:'Barlow',sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* TOP BAR */
+.topbar{padding:12px 16px;border-bottom:1px solid var(--l);display:flex;align-items:center;gap:12px;flex-shrink:0;background:var(--b)}
+.logo{background:var(--g);border-radius:6px;padding:4px 10px;font-size:16px;font-weight:900;color:var(--y);letter-spacing:-1px;line-height:1.1}
+.logo span{color:#fff;font-size:10px;font-weight:600;display:block;letter-spacing:0}
+.topbar h1{font-size:14px;font-weight:700;color:var(--t)}
+.topbar .sep{color:var(--l);font-size:16px}
+
+/* FILTERS */
+.filters{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.fbtn{background:var(--s3);border:1px solid var(--l);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:600;color:var(--t3);cursor:pointer;transition:all .15s;font-family:'Barlow',sans-serif}
+.fbtn:hover,.fbtn.active{background:var(--g);border-color:var(--g2);color:#fff}
+.count-badge{background:var(--s3);border:1px solid var(--l);border-radius:12px;padding:2px 8px;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--t3);margin-left:auto}
+
+/* BOARD */
+.board{flex:1;overflow-x:auto;overflow-y:hidden;display:flex;gap:10px;padding:12px 16px;align-items:flex-start}
+.board::-webkit-scrollbar{height:6px}
+.board::-webkit-scrollbar-track{background:var(--s2)}
+.board::-webkit-scrollbar-thumb{background:var(--l);border-radius:3px}
+
+/* COLUMN */
+.col{flex:0 0 230px;display:flex;flex-direction:column;max-height:100%;background:var(--s2);border:1px solid var(--l);border-radius:10px;overflow:hidden}
+.col-head{padding:10px 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--l);flex-shrink:0}
+.col-icon{font-size:14px}
+.col-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;flex:1}
+.col-cnt{background:var(--s3);border:1px solid var(--l);border-radius:10px;padding:1px 7px;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--t3)}
+.col-body{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+.col-body::-webkit-scrollbar{width:3px}
+.col-body::-webkit-scrollbar-thumb{background:var(--l);border-radius:2px}
+.col-empty{font-size:11px;color:var(--t3);text-align:center;padding:20px 8px;font-style:italic}
+
+/* CARD */
+.card{background:var(--b);border:1px solid var(--l);border-radius:8px;padding:10px;cursor:grab;transition:border-color .15s,transform .1s;user-select:none;position:relative}
+.card:hover{border-color:var(--g);transform:translateY(-1px)}
+.card.dragging{opacity:.45;transform:scale(.97)}
+.card.drag-over{border-color:var(--g2);border-style:dashed}
+.card-serial{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;color:var(--y);line-height:1}
+.card-model{font-size:10px;color:var(--t3);margin-top:1px;margin-bottom:6px}
+.card-client{font-size:11px;font-weight:600;color:var(--t);margin-bottom:4px}
+.card-country{font-size:10px;color:var(--t3);margin-bottom:6px}
+.card-desc{font-size:11px;color:var(--t2);line-height:1.4;margin-bottom:7px;border-left:2px solid var(--l);padding-left:6px}
+.card-foot{display:flex;justify-content:space-between;align-items:center}
+.card-tech{font-size:10px;color:var(--t3)}
+.card-date{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--t3)}
+.card-gps{position:absolute;top:8px;right:8px;font-size:12px;opacity:.6}
+.card-photos{font-size:10px;color:var(--t3);margin-top:4px}
+
+/* DRAG PLACEHOLDER */
+.drag-placeholder{background:var(--s3);border:2px dashed var(--l);border-radius:8px;height:80px;flex-shrink:0}
+
+/* DETAIL MODAL */
+.overlay{display:none;position:fixed;inset:0;background:rgba(6,9,8,.85);z-index:100;align-items:center;justify-content:center;padding:16px}
+.overlay.show{display:flex}
+.modal{background:var(--s2);border:1px solid var(--l);border-radius:12px;width:100%;max-width:420px;overflow:hidden}
+.modal-head{padding:14px 16px;border-bottom:1px solid var(--l);display:flex;align-items:center;gap:10px}
+.modal-serial{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;color:var(--y)}
+.modal-info{flex:1}
+.modal-info .model{font-size:11px;color:var(--t3)}
+.modal-info .client{font-size:13px;font-weight:600;color:var(--t)}
+.modal-close{background:var(--s3);border:1px solid var(--l);border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer;color:var(--t3);font-family:'Barlow',sans-serif}
+.modal-body{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.mrow{display:flex;gap:8px;align-items:baseline}
+.mrow .ml{font-size:11px;color:var(--t3);min-width:70px}
+.mrow .mv{font-size:12px;color:var(--t)}
+.mbadge{display:inline-block;padding:3px 10px;border-radius:4px;font-size:11px;font-weight:700}
+.mdesc{background:var(--s3);border-left:3px solid var(--g);padding:10px 12px;border-radius:0 8px 8px 0;font-size:12px;color:var(--t2);line-height:1.5}
+.mbtn{background:var(--g);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Barlow',sans-serif;width:100%}
+.mbtn:hover{background:var(--g2)}
+
+/* LANG TOGGLE */
+.lang-toggle{display:flex;background:var(--s3);border:1px solid var(--l);border-radius:20px;overflow:hidden;flex-shrink:0}
+.ltbtn{padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;color:var(--t3);border:none;background:transparent;font-family:'Barlow',sans-serif;transition:all .15s}
+.ltbtn.active{background:var(--g);color:#fff}
+
+/* BADGE CLASSES */
+.bf{background:rgba(229,62,62,.15);color:#FC8181;border:1px solid rgba(229,62,62,.3)}
+.bm{background:rgba(0,122,53,.15);color:var(--g2);border:1px solid rgba(0,122,53,.3)}
+.bpm{background:rgba(0,208,102,.12);color:var(--g3);border:1px solid rgba(0,208,102,.25)}
+.bs{background:rgba(255,210,0,.12);color:var(--y);border:1px solid rgba(255,210,0,.25)}
+.bco{background:rgba(243,168,0,.12);color:var(--yo);border:1px solid rgba(243,168,0,.25)}
+.bot{background:rgba(106,138,109,.15);color:var(--t3);border:1px solid rgba(106,138,109,.25)}
+
+/* MANUAL BUTTONS */
+.manual-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.manual-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;font-family:'Barlow',sans-serif;border:none;transition:all .15s}
+.manual-btn.view{background:rgba(0,122,53,.18);color:var(--g2);border:1px solid rgba(0,122,53,.3)}
+.manual-btn.view:hover{background:rgba(0,122,53,.32)}
+.manual-btn.dl{background:rgba(255,210,0,.12);color:var(--y);border:1px solid rgba(255,210,0,.25)}
+.manual-btn.dl:hover{background:rgba(255,210,0,.22)}
+.manual-none{font-size:11px;color:var(--t3);font-style:italic}
+
+/* GEAR BUTTON */
+.gear-btn{background:var(--s3);border:1px solid var(--l);border-radius:7px;padding:5px 9px;font-size:13px;cursor:pointer;color:var(--t3);line-height:1;flex-shrink:0;transition:border-color .15s}
+.gear-btn:hover{border-color:var(--g);color:var(--g2)}
+
+/* ADMIN PANEL */
+.admin-overlay{display:none;position:fixed;inset:0;background:rgba(6,9,8,.88);z-index:200;align-items:center;justify-content:center;padding:16px}
+.admin-overlay.show{display:flex}
+.admin-modal{background:var(--s2);border:1px solid var(--l);border-radius:12px;width:100%;max-width:500px;overflow:hidden}
+.admin-head{padding:14px 16px;border-bottom:1px solid var(--l);display:flex;align-items:center;justify-content:space-between}
+.admin-head h2{font-size:14px;font-weight:700;color:var(--t)}
+.admin-body{padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-height:70vh;overflow-y:auto}
+.admin-row{display:flex;flex-direction:column;gap:4px}
+.admin-label{font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.6px}
+.admin-input{background:var(--b);border:1px solid var(--l);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--t);font-family:'Barlow',sans-serif;width:100%;outline:none;transition:border-color .15s}
+.admin-input:focus{border-color:var(--g2)}
+.admin-input::placeholder{color:var(--t3)}
+.admin-save{background:var(--g);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Barlow',sans-serif;width:100%;margin-top:4px}
+.admin-save:hover{background:var(--g2)}
+
+/* STATUS COLUMN COLORS */
+.col-pend .col-head{background:rgba(255,210,0,.07);border-bottom-color:rgba(255,210,0,.18)}
+.col-pend .col-name{color:var(--y)}
+.col-proc .col-head{background:rgba(0,168,79,.08);border-bottom-color:rgba(0,168,79,.2)}
+.col-proc .col-name{color:var(--g2)}
+.col-wait .col-head{background:rgba(243,168,0,.07);border-bottom-color:rgba(243,168,0,.18)}
+.col-wait .col-name{color:var(--yo)}
+.col-res  .col-head{background:rgba(0,208,102,.07);border-bottom-color:rgba(0,208,102,.18)}
+.col-res  .col-name{color:var(--g3)}
+.col-clo  .col-head{background:rgba(106,138,109,.07);border-bottom-color:rgba(106,138,109,.18)}
+.col-clo  .col-name{color:var(--t3)}
+/* STATUS BADGES */
+.bp  {background:rgba(255,210,0,.12);color:var(--y);border:1px solid rgba(255,210,0,.25)}
+.bpr {background:rgba(0,122,53,.15);color:var(--g2);border:1px solid rgba(0,122,53,.3)}
+.bw  {background:rgba(243,168,0,.12);color:var(--yo);border:1px solid rgba(243,168,0,.25)}
+.bres{background:rgba(0,208,102,.12);color:var(--g3);border:1px solid rgba(0,208,102,.25)}
+.bclo{background:rgba(106,138,109,.15);color:var(--t3);border:1px solid rgba(106,138,109,.25)}
+/* CARD TYPE TAG */
+.card-typetag{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;color:var(--t3);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">TT<span>CAMPO</span></div>
+  <span class="sep">|</span>
+  <h1 id="topbar-title">Kanban de Novedades</h1>
+  <button class="gear-btn" id="gear-btn" onclick="openAdmin()" title="Gestión de manuales">📚</button>
+  <div class="lang-toggle" style="margin-left:auto">
+    <button class="ltbtn active" onclick="setLang('es',this)">ES</button>
+    <button class="ltbtn" onclick="setLang('en',this)">EN</button>
+  </div>
+  <div class="filters" id="filters">
+    <span id="filter-label" style="font-size:11px;color:var(--t3)">Equipo:</span>
+    <button class="fbtn active" data-serial="all" id="btn-all" onclick="filterBy(this,'all')">Todos</button>
+  </div>
+</div>
+
+<div class="board" id="board"></div>
+
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-serial" id="m-serial"></div>
+        <div class="modal-info">
+          <div class="model" id="m-model"></div>
+          <div class="client" id="m-client"></div>
+        </div>
+      </div>
+      <button class="modal-close" id="modal-close-btn" onclick="closeModal()">✕ Cerrar</button>
+    </div>
+    <div class="modal-body">
+      <div class="mrow"><span class="ml" id="ml-type">Estado</span><span class="mv"><span id="m-badge" class="mbadge"></span></span></div>
+      <div class="mrow"><span class="ml" id="ml-etype">Tipo</span><span class="mv" id="m-etype"></span></div>
+      <div class="mrow"><span class="ml" id="ml-date">Fecha</span><span class="mv" id="m-date"></span></div>
+      <div class="mrow"><span class="ml" id="ml-tech">Técnico</span><span class="mv" id="m-tech"></span></div>
+      <div class="mrow" id="m-gps-row" style="display:none"><span class="ml">GPS</span><span class="mv"><a id="m-gps-link" href="#" style="color:var(--g2)">📍 Ver en Maps</a></span></div>
+      <div class="mrow" id="m-photos-row" style="display:none"><span class="ml" id="ml-photos">Fotos</span><span class="mv" id="m-photos"></span></div>
+      <div class="mrow" id="m-manual-row">
+        <span class="ml" id="ml-manual">Manual</span>
+        <span class="mv" id="m-manual-content"></span>
+      </div>
+      <div class="mdesc" id="m-desc"></div>
+      <button class="mbtn" id="modal-close-main" onclick="closeModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="admin-overlay" id="admin-overlay" onclick="closeAdmin(event)">
+  <div class="admin-modal" id="admin-modal">
+    <div class="admin-head">
+      <h2 id="admin-title">📚 Manuales por Modelo</h2>
+      <button class="modal-close" onclick="closeAdmin()">✕</button>
+    </div>
+    <div class="admin-body" id="admin-body"></div>
+  </div>
+</div>
+
+<script>
+/* ── i18n ── */
+const T = {
+  es: {
+    title      : 'Kanban de Novedades',
+    filterLabel: 'Equipo:',
+    allBtn     : 'Todos',
+    empty      : 'Sin novedades',
+    close      : 'Cerrar',
+    mlType     : 'Tipo',
+    mlStatus   : 'Estado',
+    mlDate     : 'Fecha',
+    mlTech     : 'Técnico',
+    mlPhotos   : 'Fotos',
+    mapsLink   : '📍 Ver en Maps',
+    photosUnit : (n) => n+' foto'+(n>1?'s':'')+' en Drive',
+    mlManual   : 'Manual',
+    manualView : '📖 Ver online',
+    manualDl   : '⬇ Descargar',
+    noManual   : 'Sin manual cargado',
+    adminTitle : '📚 Manuales por Modelo',
+    adminSave  : 'Guardar cambios',
+    adminPh    : 'URL del manual (Google Drive, Dropbox, PDF...)',
+    cols: {
+      'Pendiente' : 'Pendiente',
+      'En proceso': 'En proceso',
+      'En espera' : 'En espera',
+      'Resuelto'  : 'Resuelto',
+      'Cerrado'   : 'Cerrado',
+    },
+    types: {
+      'Falla'           : 'Falla',
+      'Mantenimiento'   : 'Mantenimiento',
+      'Puesta en marcha': 'Puesta en marcha',
+      'Seguimiento'     : 'Seguimiento',
+      'Consulta técnica': 'Consulta técnica',
+      'Otro'            : 'Otro',
+    }
+  },
+  en: {
+    title      : 'Field Events Kanban',
+    filterLabel: 'Machine:',
+    allBtn     : 'All',
+    empty      : 'No events',
+    close      : 'Close',
+    mlType     : 'Type',
+    mlStatus   : 'Status',
+    mlDate     : 'Date',
+    mlTech     : 'Technician',
+    mlPhotos   : 'Photos',
+    mapsLink   : '📍 View on Maps',
+    photosUnit : (n) => n+' photo'+(n>1?'s':'')+' in Drive',
+    mlManual   : 'Manual',
+    manualView : '📖 View online',
+    manualDl   : '⬇ Download',
+    noManual   : 'No manual loaded',
+    adminTitle : '📚 Manuals by Model',
+    adminSave  : 'Save changes',
+    adminPh    : 'Manual URL (Google Drive, Dropbox, PDF...)',
+    cols: {
+      'Pendiente' : 'Pending',
+      'En proceso': 'In Progress',
+      'En espera' : 'On Hold',
+      'Resuelto'  : 'Resolved',
+      'Cerrado'   : 'Closed',
+    },
+    types: {
+      'Falla'           : 'Failure',
+      'Mantenimiento'   : 'Maintenance',
+      'Puesta en marcha': 'Commissioning',
+      'Seguimiento'     : 'Follow-up',
+      'Consulta técnica': 'Technical Query',
+      'Otro'            : 'Other',
+    }
+  }
+};
+let lang = 'es';
+
+function setLang(l, btn){
+  lang = l;
+  document.getElementById('root').lang = l;
+  document.querySelectorAll('.ltbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  applyLangUI();
+  renderBoard();
+}
+
+function applyLangUI(){
+  const t = T[lang];
+  document.getElementById('topbar-title').textContent   = t.title;
+  document.getElementById('filter-label').textContent   = t.filterLabel;
+  document.getElementById('btn-all').textContent        = t.allBtn;
+  document.getElementById('ml-type').textContent        = t.mlStatus;
+  document.getElementById('ml-etype').textContent       = t.mlType;
+  document.getElementById('ml-date').textContent        = t.mlDate;
+  document.getElementById('ml-tech').textContent        = t.mlTech;
+  document.getElementById('ml-photos').textContent      = t.mlPhotos;
+  document.getElementById('modal-close-btn').textContent  = '✕ '+t.close;
+  document.getElementById('modal-close-main').textContent = t.close;
+  const gpsLink = document.getElementById('m-gps-link');
+  if(gpsLink) gpsLink.textContent = t.mapsLink;
+}
+
+const MACHINES = {
+  '02877':{ model:'TT 8022 ART',    client:'CASSA',         country:'🇸🇻 El Salvador' },
+  '02452':{ model:'TT 8022 ART',    client:'DIMASUR',       country:'🇲🇽 México' },
+  '00285':{ model:'TT 8022 COMPACT',client:'Madre Tierra',  country:'🇬🇹 Guatemala' },
+  '00025':{ model:'TT 8022 BR',     client:'Taiwan Sugar',  country:'🇹🇼 Taiwán' },
+  '02951':{ model:'TT 8022 ART',    client:'COGUMA',        country:'🇨🇷 Costa Rica' },
+  '01845':{ model:'TT 8022 BR',     client:'IMECOL',        country:'🇨🇴 Colombia' },
+  '01201':{ model:'TT 8022 COMPACT',client:'SOMDIA',        country:'🇩🇴 Rep. Dom.' },
+};
+
+const TYPE_META = {
+  'Falla'           :{ icon:'🔴', badge:'bf'  },
+  'Mantenimiento'   :{ icon:'🔧', badge:'bm'  },
+  'Puesta en marcha':{ icon:'🚀', badge:'bpm' },
+  'Seguimiento'     :{ icon:'📋', badge:'bs'  },
+  'Consulta técnica':{ icon:'❓', badge:'bco' },
+  'Otro'            :{ icon:'📝', badge:'bot' },
+};
+
+const COLS = [
+  { key:'Pendiente',  cls:'col-pend', icon:'📌', badge:'bp'  },
+  { key:'En proceso', cls:'col-proc', icon:'⚙️', badge:'bpr' },
+  { key:'En espera',  cls:'col-wait', icon:'⏳', badge:'bw'  },
+  { key:'Resuelto',   cls:'col-res',  icon:'✅', badge:'bres'},
+  { key:'Cerrado',    cls:'col-clo',  icon:'🔒', badge:'bclo'},
+];
+
+const NOVEDADES = [
+  { id:'n1', serial:'02877', date:'2026-12-01', type:'Falla', status:'En proceso',
+    desc   :'Bomba hidráulica sin presión en circuito principal. Equipo parado en campo. Presión en manómetro: 0 bar. Posible falla en bomba o válvula de alivio.',
+    desc_en:'Hydraulic pump with no pressure on main circuit. Machine stopped in field. Gauge reading: 0 bar. Possible pump or relief valve failure.',
+    user:'Carlos Méndez', photos:3, gps:{lat:13.6929, lng:-89.2182} },
+  { id:'n2', serial:'02452', date:'2026-11-28', type:'Puesta en marcha', status:'Cerrado',
+    desc   :'Puesta en marcha exitosa. Calibración de profundidad OK. Densidad de siembra 1 tallo cada 40 cm. Cliente conforme.',
+    desc_en:'Successful commissioning. Depth calibration OK. Planting density: 1 stalk every 40 cm. Client satisfied.',
+    user:'Pablo Ruiz', photos:5, gps:null },
+  { id:'n3', serial:'00285', date:'2026-11-25', type:'Mantenimiento', status:'Cerrado',
+    desc   :'Cambio de aceite hidráulico y filtros. 500 hs de trabajo. Se detectó desgaste en cadenas de siembra, se recomienda reemplazo en próximos 100 hs.',
+    desc_en:'Hydraulic oil and filter change. 500 working hours. Wear detected on planting chains — replacement recommended within next 100 hrs.',
+    user:'Diego Torres', photos:2, gps:null },
+  { id:'n4', serial:'02951', date:'2026-11-30', type:'Seguimiento', status:'Cerrado',
+    desc   :'Visita de control semana 3. Equipo operando con normalidad. Densidad promedio 1.2 tallos por golpe. Sin novedades mecánicas.',
+    desc_en:'Week 3 follow-up visit. Machine operating normally. Average density 1.2 stalks per hit. No mechanical issues.',
+    user:'Carlos Méndez', photos:1, gps:{lat:9.7489, lng:-83.7534} },
+  { id:'n5', serial:'01845', date:'2026-12-02', type:'Consulta técnica', status:'En espera',
+    desc   :'Cliente consulta sobre presión correcta del circuito de siembra modelo BR. Adjunto foto del manómetro mostrando 180 bar.',
+    desc_en:'Client asking about correct pressure for BR model planting circuit. Attached photo of gauge showing 180 bar.',
+    user:'Andrés Paz', photos:1, gps:null },
+  { id:'n6', serial:'01201', date:'2026-11-27', type:'Seguimiento', status:'Cerrado',
+    desc   :'Segunda visita de seguimiento. Operario ya maneja la máquina de forma autónoma. Se hizo ajuste menor en el sistema de corte de tallo.',
+    desc_en:'Second follow-up visit. Operator now handles machine independently. Minor adjustment made to stalk-cutting system.',
+    user:'Rafael Soto', photos:2, gps:{lat:18.4861, lng:-69.9312} },
+  { id:'n7', serial:'00025', date:'2026-11-20', type:'Mantenimiento', status:'Cerrado',
+    desc   :'Revisión general a 1000 hs. Cambio de correas, rodamientos de los cortadores, aceite de la caja de cambios. Todo OK.',
+    desc_en:'Full 1000-hr service. Belts, cutter bearings and gearbox oil replaced. All checks passed.',
+    user:'Pablo Ruiz', photos:4, gps:null },
+  { id:'n8', serial:'02877', date:'2026-12-03', type:'Seguimiento', status:'Resuelto',
+    desc   :'Visita de seguimiento post-reparación hidráulica. Equipo retomó operaciones. Presión estabilizada en 180 bar. Cliente operando con normalidad.',
+    desc_en:'Post-repair follow-up. Machine back in operation. Pressure stable at 180 bar. Client operating normally.',
+    user:'Carlos Méndez', photos:1, gps:{lat:13.6929, lng:-89.2182} },
+  { id:'n9', serial:'02452', date:'2026-12-01', type:'Falla', status:'En espera',
+    desc   :'Falla en sensor de posición del brazo de siembra. El equipo trabaja pero sin la lectura de profundidad automática. Solicito número de parte.',
+    desc_en:'Planting arm position sensor failure. Machine still running but without automatic depth reading. Requesting part number.',
+    user:'Pablo Ruiz', photos:2, gps:null },
+  { id:'n10', serial:'01845', date:'2026-12-04', type:'Puesta en marcha', status:'En proceso',
+    desc   :'Inicio de puesta en marcha en Finca La Esperanza. Equipo descargado y armado. Mañana primer arranque y calibraciones.',
+    desc_en:'Commissioning started at Finca La Esperanza. Machine unloaded and assembled. First start-up and calibrations tomorrow.',
+    user:'Andrés Paz', photos:3, gps:{lat:4.5709, lng:-74.2973} },
+  { id:'n11', serial:'00285', date:'2026-12-05', type:'Otro', status:'Pendiente',
+    desc   :'Reunión con el gerente de campo. Solicitan capacitación de segundo operario la semana que viene. Se acordó 2 días de entrenamiento en campo.',
+    desc_en:'Meeting with field manager. They request training for a second operator next week. Agreed on 2 days of field training.',
+    user:'Diego Torres', photos:0, gps:null },
+  { id:'n12', serial:'02951', date:'2026-12-06', type:'Falla', status:'En proceso',
+    desc   :'Cilindro hidráulico del brazo derecho con pérdida de aceite. Se aprecia daño en el sello. Equipo trabaja con un solo brazo hasta la reparación.',
+    desc_en:'Right-arm hydraulic cylinder leaking oil. Seal damage visible. Machine working with one arm until repair.',
+    user:'Carlos Méndez', photos:3, gps:{lat:9.7489, lng:-83.7534} },
+];
+
+let activeFilter = 'all';
+let dragSrc = null;
+
+function getFiltered(){
+  if(activeFilter==='all') return NOVEDADES;
+  return NOVEDADES.filter(n=>n.serial===activeFilter);
+}
+
+function buildFilters(){
+  const f = document.getElementById('filters');
+  const serials = [...new Set(NOVEDADES.map(n=>n.serial))].sort();
+  serials.forEach(s=>{
+    const m = MACHINES[s];
+    const btn = document.createElement('button');
+    btn.className='fbtn';
+    btn.dataset.serial=s;
+    btn.textContent=s+(m?` ${m.country.split(' ')[0]}`:'');
+    btn.onclick=()=>filterBy(btn,s);
+    f.appendChild(btn);
+  });
+}
+
+function filterBy(btn, serial){
+  document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  activeFilter=serial;
+  renderBoard();
+}
+
+function renderBoard(){
+  const board = document.getElementById('board');
+  board.innerHTML='';
+  const data = getFiltered();
+
+  COLS.forEach(col=>{
+    const cards = data.filter(n=>n.status===col.key);
+    const colEl = document.createElement('div');
+    colEl.className=`col ${col.cls}`;
+    colEl.dataset.type=col.key;
+    const colLabel = T[lang].cols[col.key] || col.key;
+    colEl.innerHTML=`
+      <div class="col-head">
+        <span class="col-icon">${col.icon}</span>
+        <span class="col-name">${colLabel}</span>
+        <span class="col-cnt">${cards.length}</span>
+      </div>
+      <div class="col-body" id="cb-${col.key.replace(/\s/g,'-')}">${
+        cards.length===0?`<div class="col-empty">${T[lang].empty}</div>`:''
+      }</div>`;
+
+    const body = colEl.querySelector('.col-body');
+
+    body.addEventListener('dragover', e=>{
+      e.preventDefault();
+      e.dataTransfer.dropEffect='move';
+      colEl.querySelector('.col-body').classList.add('drag-over-col');
+    });
+    body.addEventListener('dragleave', ()=>{
+      body.classList.remove('drag-over-col');
+    });
+    body.addEventListener('drop', e=>{
+      e.preventDefault();
+      body.classList.remove('drag-over-col');
+      if(dragSrc && dragSrc.dataset.id){
+        const nv = NOVEDADES.find(n=>n.id===dragSrc.dataset.id);
+        if(nv && nv.status !== col.key){
+          nv.status = col.key;
+          renderBoard();
+        }
+      }
+    });
+
+    cards.forEach(nv=>{
+      const m = MACHINES[nv.serial]||{};
+      const card = document.createElement('div');
+      card.className='card';
+      card.draggable=true;
+      card.dataset.id=nv.id;
+      const dateShort = nv.date.split('-').reverse().join('/');
+      const descLang = nv['desc_'+lang] || nv.desc;
+      const tmeta = TYPE_META[nv.type]||{icon:''};
+      const typeLabel = T[lang].types?.[nv.type]||nv.type;
+      card.innerHTML=`
+        ${nv.gps?'<span class="card-gps">📍</span>':''}
+        <div class="card-typetag">${tmeta.icon} ${typeLabel}</div>
+        <div class="card-serial">${nv.serial}</div>
+        <div class="card-model">${m.model||''}</div>
+        <div class="card-client">${m.client||'—'}</div>
+        <div class="card-country">${m.country||''}</div>
+        <div class="card-desc">${descLang.substring(0,90)}${descLang.length>90?'…':''}</div>
+        <div class="card-foot">
+          <span class="card-tech">👤 ${nv.user}</span>
+          <span class="card-date">${dateShort}</span>
+        </div>
+        ${nv.photos?`<div class="card-photos">📸 ${T[lang].photosUnit(nv.photos)}</div>`:''}`;
+
+      card.addEventListener('dragstart', e=>{
+        dragSrc=card;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed='move';
+      });
+      card.addEventListener('dragend', ()=>{
+        card.classList.remove('dragging');
+        dragSrc=null;
+      });
+      card.addEventListener('click', ()=>openModal(nv, m, col));
+      body.appendChild(card);
+    });
+
+    board.appendChild(colEl);
+  });
+}
+
+function openModal(nv, m, col){
+  const t = T[lang];
+  const badgeClass = col.badge;
+  document.getElementById('m-serial').textContent = nv.serial;
+  document.getElementById('m-model').textContent   = m.model||'';
+  document.getElementById('m-client').textContent  = (m.client||'')+(m.country?' · '+m.country:'');
+  const badge = document.getElementById('m-badge');
+  badge.textContent = col.icon+' '+(t.cols[col.key]||col.key);
+  badge.className   = 'mbadge '+badgeClass;
+  document.getElementById('m-date').textContent  = nv.date.split('-').reverse().join('/');
+  document.getElementById('m-tech').textContent  = nv.user;
+  document.getElementById('m-desc').textContent  = nv['desc_'+lang] || nv.desc;
+  const tmetaM = TYPE_META[nv.type]||{icon:''};
+  document.getElementById('m-etype').textContent   = tmetaM.icon+' '+(t.types?.[nv.type]||nv.type);
+  document.getElementById('ml-type').textContent   = t.mlStatus;
+  document.getElementById('ml-etype').textContent  = t.mlType;
+  document.getElementById('ml-date').textContent   = t.mlDate;
+  document.getElementById('ml-tech').textContent   = t.mlTech;
+  document.getElementById('ml-photos').textContent = t.mlPhotos;
+  document.getElementById('modal-close-btn').textContent  = '✕ '+t.close;
+  document.getElementById('modal-close-main').textContent = t.close;
+  const gpsRow    = document.getElementById('m-gps-row');
+  const photosRow = document.getElementById('m-photos-row');
+  if(nv.gps){
+    gpsRow.style.display='flex';
+    const gl = document.getElementById('m-gps-link');
+    gl.href=`https://maps.google.com/?q=${nv.gps.lat},${nv.gps.lng}`;
+    gl.textContent = t.mapsLink;
+  } else { gpsRow.style.display='none'; }
+  if(nv.photos){
+    photosRow.style.display='flex';
+    document.getElementById('m-photos').textContent = t.photosUnit(nv.photos);
+  } else { photosRow.style.display='none'; }
+  const t2 = T[lang];
+  const manualRow = document.getElementById('m-manual-row');
+  const manualContent = document.getElementById('m-manual-content');
+  document.getElementById('ml-manual').textContent = t2.mlManual;
+  const manualUrl = MANUALS[m.model];
+  if(manualUrl){
+    manualRow.style.display='flex';
+    manualContent.innerHTML = `<span class="manual-row">
+      <a class="manual-btn view" href="${manualUrl}" target="_blank" rel="noopener">${t2.manualView}</a>
+      <a class="manual-btn dl" href="${manualUrl}" download target="_blank" rel="noopener">${t2.manualDl}</a>
+    </span>`;
+  } else {
+    manualRow.style.display='flex';
+    manualContent.innerHTML = `<span class="manual-none">${t2.noManual}</span>`;
+  }
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeModal(e){
+  if(!e || e.target.id==='overlay' || e.currentTarget.classList?.contains('modal-close') || !e.target.closest('.modal')){
+    document.getElementById('overlay').classList.remove('show');
+  }
+}
+
+/* ── MANUALS (localStorage) ── */
+const MODELS = [...new Set(Object.values(MACHINES).map(m=>m.model))];
+let MANUALS = {};
+try{ MANUALS = JSON.parse(localStorage.getItem('tt-manuals')||'{}'); }catch(e){}
+
+function saveManuals(){
+  try{ localStorage.setItem('tt-manuals', JSON.stringify(MANUALS)); }catch(e){}
+}
+
+function openAdmin(){
+  const t = T[lang];
+  document.getElementById('admin-title').textContent = t.adminTitle;
+  const body = document.getElementById('admin-body');
+  body.innerHTML = '';
+  MODELS.forEach(model=>{
+    const row = document.createElement('div');
+    row.className = 'admin-row';
+    row.innerHTML = `
+      <label class="admin-label">${model}</label>
+      <input class="admin-input" id="inp-${model.replace(/\s/g,'-')}" type="url"
+        placeholder="${t.adminPh}"
+        value="${MANUALS[model]||''}">`;
+    body.appendChild(row);
+  });
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'admin-save';
+  saveBtn.textContent = t.adminSave;
+  saveBtn.onclick = ()=>{
+    MODELS.forEach(model=>{
+      const val = document.getElementById('inp-'+model.replace(/\s/g,'-')).value.trim();
+      if(val) MANUALS[model]=val; else delete MANUALS[model];
+    });
+    saveManuals();
+    closeAdmin();
+  };
+  body.appendChild(saveBtn);
+  document.getElementById('admin-overlay').classList.add('show');
+}
+
+function closeAdmin(e){
+  if(!e || e.target.id==='admin-overlay' || !e.target.closest('.admin-modal')){
+    document.getElementById('admin-overlay').classList.remove('show');
+  }
+}
+
+buildFilters();
+renderBoard();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
