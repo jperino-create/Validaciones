@@ -490,7 +490,7 @@ function openAdmin(){const t=T[lang];document.getElementById('admin-title').text
 function closeAdmin(e){if(!e||e.target.id==='admin-overlay'||!e.target.closest('.admin-modal'))document.getElementById('admin-overlay').classList.remove('show');}
 
 applyLangUI();renderAll();
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+if('serviceWorker' in navigator){let _rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_rl)return;_rl=true;location.reload();});window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));}
 </script>
 </body>
 </html>
