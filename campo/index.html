@@ -184,7 +184,8 @@ body{background:var(--b);color:var(--t);font-family:'Barlow',sans-serif;height:1
 #map{flex:1;min-height:0;background:var(--s2)}
 .mk{display:flex;align-items:center;gap:2px;background:rgba(6,9,8,.88);border:1px solid var(--g2);border-radius:12px;padding:1px 5px;font:700 10px 'IBM Plex Mono',monospace;color:var(--y);white-space:nowrap;width:max-content;transform:translate(-50%,-50%)}
 .mk span{font-size:13px}
-.leaflet-container{font-family:'Barlow',sans-serif}
+.leaflet-container{font-family:'Barlow',sans-serif;background:#0b100c}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--s2);color:var(--t)}
 .pop-t{font-weight:700;font-size:13px}.pop-s{font-size:11px;color:var(--t2);margin:3px 0 7px}
 .pop-b{background:var(--g);color:#fff;border:none;border-radius:6px;padding:6px 10px;font:700 11px 'Barlow',sans-serif;cursor:pointer;width:100%}
@@ -418,7 +419,7 @@ function closeMM(e){if(!e||e.target.id==='mm-overlay')document.getElementById('m
 /* ---- mapa ---- */
 function initMap(){if(mapReady)return;if(typeof L==='undefined'){document.getElementById('map').innerHTML='<div style="padding:24px;color:var(--t3)">Sin conexión: el mapa necesita internet.</div>';return;}mapReady=true;
  activeMap=L.map('map',{worldCopyJump:true,minZoom:0,zoomSnap:.25,zoomControl:true}).setView([15,-30],2);
- L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',maxZoom:12}).addTo(activeMap);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(activeMap);
  COUNTRIES.forEach(k=>{const g=GEO[k];
   const mk=L.marker(g.ll,{icon:L.divIcon({className:'',html:`<div class="mk"><span>${g.f}</span>${counts[k]}</div>`,iconSize:[0,0]})}).addTo(activeMap);MK.push({mk,ll:g.ll});
   mk.on('click',()=>{const t=T[lang];
