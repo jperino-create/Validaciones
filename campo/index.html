@@ -182,8 +182,8 @@ body{background:var(--b);color:var(--t);font-family:'Barlow',sans-serif;height:1
 .row .rc{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tagna{font-size:9px;font-weight:700;color:var(--yo);border:1px solid rgba(243,168,0,.35);border-radius:4px;padding:1px 5px;text-transform:uppercase}
 #map{flex:1;min-height:0;background:var(--s2)}
-.mk{display:flex;align-items:center;gap:3px;background:rgba(6,9,8,.88);border:1px solid var(--g2);border-radius:14px;padding:2px 7px;font:700 11px 'IBM Plex Mono',monospace;color:var(--y);white-space:nowrap;width:max-content;transform:translate(-50%,-50%)}
-.mk span{font-size:15px}
+.mk{display:flex;align-items:center;gap:2px;background:rgba(6,9,8,.88);border:1px solid var(--g2);border-radius:12px;padding:1px 5px;font:700 10px 'IBM Plex Mono',monospace;color:var(--y);white-space:nowrap;width:max-content;transform:translate(-50%,-50%)}
+.mk span{font-size:13px}
 .leaflet-container{font-family:'Barlow',sans-serif}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--s2);color:var(--t)}
 .pop-t{font-weight:700;font-size:13px}.pop-s{font-size:11px;color:var(--t2);margin:3px 0 7px}
@@ -417,16 +417,28 @@ function closeMM(e){if(!e||e.target.id==='mm-overlay')document.getElementById('m
 
 /* ---- mapa ---- */
 function initMap(){if(mapReady)return;if(typeof L==='undefined'){document.getElementById('map').innerHTML='<div style="padding:24px;color:var(--t3)">Sin conexión: el mapa necesita internet.</div>';return;}mapReady=true;
- activeMap=L.map('map',{worldCopyJump:true,minZoom:2,zoomControl:true}).setView([15,-30],2);
+ activeMap=L.map('map',{worldCopyJump:true,minZoom:0,zoomSnap:.25,zoomControl:true}).setView([15,-30],2);
  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',maxZoom:12}).addTo(activeMap);
  COUNTRIES.forEach(k=>{const g=GEO[k];
-  const mk=L.marker(g.ll,{icon:L.divIcon({className:'',html:`<div class="mk"><span>${g.f}</span>${counts[k]}</div>`,iconSize:[0,0]})}).addTo(activeMap);
+  const mk=L.marker(g.ll,{icon:L.divIcon({className:'',html:`<div class="mk"><span>${g.f}</span>${counts[k]}</div>`,iconSize:[0,0]})}).addTo(activeMap);MK.push({mk,ll:g.ll});
   mk.on('click',()=>{const t=T[lang];
    const models={};REG.filter(m=>m.p===k).forEach(m=>models[m.m]=(models[m.m]||0)+1);
    const top=Object.entries(models).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,b])=>esc(a)+' ×'+b).join('<br>');
    mk.bindPopup(`<div class="pop-t">${g.f} ${esc(g[lang])} — ${counts[k]} ${t.machines}</div><div class="pop-s">${top}</div><button class="pop-b" onclick="setCountry('${k}');showView('equipos')">${t.seeList}</button>`).openPopup();});
- });}
-function focusMap(){if(!activeMap)return;if(country==='all')activeMap.flyTo([15,-30],2,{duration:.6});else if(GEO[country])activeMap.flyTo(GEO[country].ll,5,{duration:.6});}
+ });activeMap.on('zoomend',layoutMarkers);fitAll(false);}
+const MK=[];
+function layoutMarkers(){const z=activeMap.getZoom();const P=MK.map(o=>activeMap.project(L.latLng(o.ll),z));
+ for(let it=0;it<120;it++){let moved=false;
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){let dx=P[j].x-P[i].x,dy=P[j].y-P[i].y;
+   if(Math.abs(dx)<46&&Math.abs(dy)<22){if(!dx&&!dy){dx=1;dy=.5;}const d=Math.hypot(dx,dy);const ux=dx/d,uy=dy/d;
+    P[i].x-=ux*2;P[i].y-=uy*2;P[j].x+=ux*2;P[j].y+=uy*2;moved=true;}}
+  if(!moved)break;}
+ MK.forEach((o,i)=>o.mk.setLatLng(activeMap.unproject(P[i],z)));}
+function fitAll(anim){const base=L.latLngBounds(COUNTRIES.map(k=>GEO[k].ll));
+ activeMap.fitBounds(base,{padding:[24,24],maxZoom:3,animate:false});layoutMarkers();
+ const bb=L.latLngBounds(MK.map(o=>o.mk.getLatLng()));
+ activeMap.fitBounds(bb,{padding:[40,40],maxZoom:3,animate:!!anim});layoutMarkers();}
+function focusMap(){if(!activeMap)return;if(country==='all')fitAll(true);else if(GEO[country])activeMap.flyTo(GEO[country].ll,5,{duration:.6});}
 
 /* ---- Kanban ---- */
 function filteredNov(){return country==='all'?NOVEDADES:NOVEDADES.filter(n=>machineOf(n.serial).p===country);}
