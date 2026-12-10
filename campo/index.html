@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TT Campo">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>TT Campo — Field Events Kanban</title>
-<meta name="claude:search" content="Bilingual ES/EN Kanban board for TT Campo field events (Doble TT Argentina). Shows events by type (Failure, Maintenance, Commissioning, Follow-up, Technical Query, Other) with machine cards by serial number. Filterable by machine, drag-and-drop, language toggle.">
+<title>TT Campo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
 :root{
   --g:#007A35;--g2:#00A84F;--g3:#00D066;
@@ -154,36 +154,76 @@ body{background:var(--b);color:var(--t);font-family:'Barlow',sans-serif;height:1
 .bclo{background:rgba(106,138,109,.15);color:var(--t3);border:1px solid rgba(106,138,109,.25)}
 /* CARD TYPE TAG */
 .card-typetag{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;color:var(--t3);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+
+/* ===== v2: banderas, pestañas, equipos, mapa ===== */
+.topbar{flex-wrap:wrap;row-gap:8px}
+.tabs{display:flex;gap:4px;background:var(--s3);border:1px solid var(--l);border-radius:20px;padding:2px}
+.tab{border:none;background:transparent;color:var(--t3);font:700 11px 'Barlow',sans-serif;padding:5px 12px;border-radius:18px;cursor:pointer}
+.tab.active{background:var(--g);color:#fff}
+.flagbar{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;border-bottom:1px solid var(--l);flex-shrink:0;scrollbar-width:none}
+.flagbar::-webkit-scrollbar{display:none}
+.fl{flex:0 0 auto;display:flex;align-items:center;gap:5px;background:var(--s3);border:1px solid var(--l);border-radius:20px;padding:4px 10px;cursor:pointer;color:var(--t3);font:600 11px 'Barlow',sans-serif}
+.fl .fe{font-size:17px;line-height:1}
+.fl .fc{font-family:'IBM Plex Mono',monospace;font-size:10px}
+.fl.active{background:var(--g);border-color:var(--g2);color:#fff}
+.view{flex:1;min-height:0;display:none;flex-direction:column}
+.view.show{display:flex}
+.search{margin:10px 16px 4px;background:var(--b);border:1px solid var(--l);border-radius:8px;padding:10px 12px;color:var(--t);font:14px 'Barlow',sans-serif;outline:none}
+.search:focus{border-color:var(--g2)}
+.reg-count{margin:0 16px 6px;font-size:11px;color:var(--t3)}
+.list{flex:1;overflow-y:auto;padding:4px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;gap:10px;background:var(--s2);border:1px solid var(--l);border-radius:8px;padding:9px 11px;cursor:pointer}
+.row:hover{border-color:var(--g)}
+.row .rf{font-size:20px}
+.row .rs{font:600 15px 'IBM Plex Mono',monospace;color:var(--y);min-width:58px}
+.row .rs.na{color:var(--t3);font-size:12px}
+.row .rt{flex:1;min-width:0}
+.row .rm{font-size:12px;font-weight:700;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rc{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tagna{font-size:9px;font-weight:700;color:var(--yo);border:1px solid rgba(243,168,0,.35);border-radius:4px;padding:1px 5px;text-transform:uppercase}
+#map{flex:1;min-height:0;background:var(--s2)}
+.mk{display:flex;align-items:center;gap:3px;background:rgba(6,9,8,.88);border:1px solid var(--g2);border-radius:14px;padding:2px 7px;font:700 11px 'IBM Plex Mono',monospace;color:var(--y);white-space:nowrap;width:max-content;transform:translate(-50%,-50%)}
+.mk span{font-size:15px}
+.leaflet-container{font-family:'Barlow',sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--s2);color:var(--t)}
+.pop-t{font-weight:700;font-size:13px}.pop-s{font-size:11px;color:var(--t2);margin:3px 0 7px}
+.pop-b{background:var(--g);color:#fff;border:none;border-radius:6px;padding:6px 10px;font:700 11px 'Barlow',sans-serif;cursor:pointer;width:100%}
+.nv-line{font-size:11px;color:var(--t2);padding:4px 0;border-top:1px solid var(--l)}
+.kanban-wrap{flex:1;min-height:0;display:flex}
+.kanban-wrap .board{flex:1}
 </style>
 </head>
 <body>
 
 <div class="topbar">
   <div class="logo">TT<span>CAMPO</span></div>
-  <span class="sep">|</span>
-  <h1 id="topbar-title">Kanban de Novedades</h1>
-  <button class="gear-btn" id="gear-btn" onclick="openAdmin()" title="Gestión de manuales">📚</button>
+  <div class="tabs">
+    <button class="tab active" data-v="kanban" onclick="showView('kanban')" id="tab-kanban">Kanban</button>
+    <button class="tab" data-v="equipos" onclick="showView('equipos')" id="tab-equipos">Equipos</button>
+    <button class="tab" data-v="mapa" onclick="showView('mapa')" id="tab-mapa">Mapa</button>
+  </div>
+  <button class="gear-btn" id="gear-btn" onclick="openAdmin()" title="Manuales">📚</button>
   <div class="lang-toggle" style="margin-left:auto">
     <button class="ltbtn active" onclick="setLang('es',this)">ES</button>
     <button class="ltbtn" onclick="setLang('en',this)">EN</button>
   </div>
-  <div class="filters" id="filters">
-    <span id="filter-label" style="font-size:11px;color:var(--t3)">Equipo:</span>
-    <button class="fbtn active" data-serial="all" id="btn-all" onclick="filterBy(this,'all')">Todos</button>
-  </div>
 </div>
+<div class="flagbar" id="flagbar"></div>
 
-<div class="board" id="board"></div>
+<div class="view show" id="v-kanban"><div class="kanban-wrap"><div class="board" id="board"></div></div></div>
+<div class="view" id="v-equipos">
+  <input class="search" id="q" type="search" placeholder="Buscar serie, cliente o modelo…" oninput="renderList()">
+  <div class="reg-count" id="reg-count"></div>
+  <div class="list" id="list"></div>
+</div>
+<div class="view" id="v-mapa"><div id="map"></div></div>
 
 <div class="overlay" id="overlay" onclick="closeModal(event)">
   <div class="modal" id="modal">
     <div class="modal-head">
       <div>
         <div class="modal-serial" id="m-serial"></div>
-        <div class="modal-info">
-          <div class="model" id="m-model"></div>
-          <div class="client" id="m-client"></div>
-        </div>
+        <div class="modal-info"><div class="model" id="m-model"></div><div class="client" id="m-client"></div></div>
       </div>
       <button class="modal-close" id="modal-close-btn" onclick="closeModal()">✕ Cerrar</button>
     </div>
@@ -192,159 +232,88 @@ body{background:var(--b);color:var(--t);font-family:'Barlow',sans-serif;height:1
       <div class="mrow"><span class="ml" id="ml-etype">Tipo</span><span class="mv" id="m-etype"></span></div>
       <div class="mrow"><span class="ml" id="ml-date">Fecha</span><span class="mv" id="m-date"></span></div>
       <div class="mrow"><span class="ml" id="ml-tech">Técnico</span><span class="mv" id="m-tech"></span></div>
-      <div class="mrow" id="m-gps-row" style="display:none"><span class="ml">GPS</span><span class="mv"><a id="m-gps-link" href="#" style="color:var(--g2)">📍 Ver en Maps</a></span></div>
+      <div class="mrow" id="m-gps-row" style="display:none"><span class="ml">GPS</span><span class="mv"><a id="m-gps-link" href="#" style="color:var(--g2)">📍</a></span></div>
       <div class="mrow" id="m-photos-row" style="display:none"><span class="ml" id="ml-photos">Fotos</span><span class="mv" id="m-photos"></span></div>
-      <div class="mrow" id="m-manual-row">
-        <span class="ml" id="ml-manual">Manual</span>
-        <span class="mv" id="m-manual-content"></span>
-      </div>
+      <div class="mrow" id="m-manual-row"><span class="ml" id="ml-manual">Manual</span><span class="mv" id="m-manual-content"></span></div>
       <div class="mdesc" id="m-desc"></div>
       <button class="mbtn" id="modal-close-main" onclick="closeModal()">Cerrar</button>
     </div>
   </div>
 </div>
 
-<div class="admin-overlay" id="admin-overlay" onclick="closeAdmin(event)">
-  <div class="admin-modal" id="admin-modal">
-    <div class="admin-head">
-      <h2 id="admin-title">📚 Manuales por Modelo</h2>
-      <button class="modal-close" onclick="closeAdmin()">✕</button>
-    </div>
-    <div class="admin-body" id="admin-body"></div>
+<div class="overlay" id="mm-overlay" onclick="closeMM(event)">
+  <div class="modal"><div class="modal-head">
+      <div><div class="modal-serial" id="mm-serial"></div>
+      <div class="modal-info"><div class="model" id="mm-model"></div><div class="client" id="mm-client"></div></div></div>
+      <button class="modal-close" onclick="closeMM()">✕</button></div>
+    <div class="modal-body" id="mm-body" style="max-height:70vh;overflow-y:auto"></div>
   </div>
 </div>
 
+<div class="admin-overlay" id="admin-overlay" onclick="closeAdmin(event)">
+  <div class="admin-modal"><div class="admin-head"><h2 id="admin-title">📚</h2><button class="modal-close" onclick="closeAdmin()">✕</button></div>
+  <div class="admin-body" id="admin-body"></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-/* ── i18n ── */
+const REG = [{"s": "02738", "m": "AUTOVUELCO PLANTACIÓN TRASERO", "c": "DELTA TRADING LTD", "p": "EGIPTO", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02739", "m": "AUTOVUELCO PLANTACIÓN TRASERO", "c": "DELTA TRADING LTD", "p": "EGIPTO", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02449", "m": "FERTIMAX ARTICULADO", "c": "ALTEO", "p": "MAURITIUS", "man": "14370 - FERTIMAX ARTICULATED.pdf", "ct": "Robert Koening", "cm": "F-292", "y": "", "lot": "", "raw": ""}, {"s": "02450", "m": "FERTIMAX ARTICULADO", "c": "ALTEO", "p": "MAURITIUS", "man": "14370 - FERTIMAX ARTICULATED.pdf", "ct": "Robert Koening", "cm": "F-292", "y": "", "lot": "", "raw": ""}, {"s": "00195", "m": "FERTIMAX ARTICULADO", "c": "ALTEO", "p": "MAURITIUS", "man": "14370 - FERTIMAX ARTICULATED.pdf", "ct": "Robert Koening", "cm": "FERTILIZER GANGS SERIAL1450/1451/1452", "y": "", "lot": "9BS01FX095", "raw": ""}, {"s": "00196", "m": "FERTIMAX ARTICULADO", "c": "ALTEO", "p": "MAURITIUS", "man": "14370 - FERTIMAX ARTICULATED.pdf", "ct": "Robert Koening", "cm": "FERTILIZER GANGS SERIAL 1447/1448/1449", "y": "", "lot": "9BS01FX096", "raw": ""}, {"s": "00197", "m": "FERTIMAX ARTICULADO", "c": "ALTEO", "p": "MAURITIUS", "man": "14370 - FERTIMAX ARTICULATED.pdf", "ct": "Robert Koening", "cm": "FERTILIZER GANGS SERIAL 1456/1457/1446", "y": "", "lot": "9BS01FX097", "raw": ""}, {"s": "00198", "m": "FERTIMAX ARTICULADO", "c": "ALTEO", "p": "MAURITIUS", "man": "14370 - FERTIMAX ARTICULATED.pdf", "ct": "Robert Koening", "cm": "FERTILIZER GANGS SERIAL 1453/1454/1455", "y": "", "lot": "9BS01FX098", "raw": ""}, {"s": "02282", "m": "AV COLOSSUS 10000 (TRASERO) BRAKING SYSTEM", "c": "ALTEO", "p": "MAURITIUS", "man": "13730 - COLOSSUS 10000 BS BASE.pdf", "ct": "Robert Koening", "cm": "CON FRENO EN MASAS TRASERAS", "y": "", "lot": "", "raw": ""}, {"s": "02283", "m": "AV COLOSSUS 10000 (TRASERO) BRAKING SYSTEM", "c": "ALTEO", "p": "MAURITIUS", "man": "13730 - COLOSSUS 10000 BS BASE.pdf", "ct": "Robert Koening", "cm": "CON FRENO EN MASAS TRASERAS", "y": "", "lot": "", "raw": ""}, {"s": "02416", "m": "RTB 5000", "c": "ALTEO", "p": "MAURITIUS", "man": "15150 - RTB 5000 DUMP TRAILER.pdf", "ct": "Robert Koening", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02417", "m": "RTB 5000", "c": "ALTEO", "p": "MAURITIUS", "man": "15150 - RTB 5000 DUMP TRAILER.pdf", "ct": "Robert Koening", "cm": "REPORTES", "y": "", "lot": "", "raw": ""}, {"s": "02418", "m": "RTB 5000", "c": "ALTEO", "p": "MAURITIUS", "man": "15150 - RTB 5000 DUMP TRAILER.pdf", "ct": "Robert Koening", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02419", "m": "RTB 5000", "c": "ALTEO", "p": "MAURITIUS", "man": "15150 - RTB 5000 DUMP TRAILER.pdf", "ct": "Robert Koening", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "24120", "m": "RTB 5000", "c": "ALTEO", "p": "MAURITIUS", "man": "15150 - RTB 5000 DUMP TRAILER.pdf", "ct": "Robert Koening", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02451", "m": "CANTERIZADOR GROOVE 1010", "c": "ALTEO", "p": "MAURITIUS", "man": "12656 - GROOVE 1010 - ENG.pdf", "ct": "", "cm": "F 291", "y": "", "lot": "", "raw": ""}, {"s": "02240", "m": "AV COLOSSUS 10000 (TRASERO)", "c": "CEAL", "p": "MAURITIUS", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "Robert Koening", "cm": "SMAG - CEAL - Infield Trailers - Report Nº1 (22.03.23).pdf", "y": "", "lot": "", "raw": ""}, {"s": "02241", "m": "AV COLOSSUS 10000 (TRASERO)", "c": "CEAL", "p": "MAURITIUS", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "Robert Koening", "cm": "SMAG - CEAL - Infield Trailers - Report Nº1 (22.03.23).pdf", "y": "", "lot": "", "raw": ""}, {"s": "02242", "m": "AV COLOSSUS 10000 (TRASERO)", "c": "CEAL", "p": "MAURITIUS", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "Robert Koening", "cm": "SMAG - CEAL - Infield Trailers - Report Nº1 (22.03.23).pdf", "y": "", "lot": "", "raw": ""}, {"s": "02243", "m": "AV COLOSSUS 10000 (TRASERO)", "c": "CEAL", "p": "MAURITIUS", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "Robert Koening", "cm": "SMAG - CEAL - Infield Trailers - Report Nº1 (22.03.23).pdf", "y": "", "lot": "", "raw": ""}, {"s": "01902", "m": "AV COLOSSUS 10000 (TRASERO)", "c": "CEAL", "p": "MAURITIUS", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "Robert Koening", "cm": "SMAG - CEAL - Infield Trailers - Report Nº1 (22.03.23).pdf / AV FABRICADOS POR JP ENGINEERING", "y": "", "lot": "", "raw": ""}, {"s": "01903", "m": "AV COLOSSUS 10000 (TRASERO)", "c": "CEAL", "p": "MAURITIUS", "man": "09410 - COLOSSUS 10000 BASE.pdf", "ct": "Robert Koening", "cm": "SMAG - CEAL - Infield Trailers - Report Nº1 (22.03.23).pdf / AV FABRICADOS POR JP ENGINEERING", "y": "", "lot": "", "raw": ""}, {"s": "02816", "m": "TT4000", "c": "CEAL", "p": "MAURITIUS", "man": "25800 - TT 4000 - ENG.pdf", "ct": "Robert Koening", "cm": "/", "y": "", "lot": "", "raw": ""}, {"s": "02662", "m": "TT8022 ART", "c": "MEDINE", "p": "MAURITIUS", "man": "08687 - TT8022 ART - R01 - ENG.pdf", "ct": "Robert Koening", "cm": "PORTON EN ALERÓN TRASERO ROTURA DE REGULADOR DE TAPADOR Medine / Smag / TT (18.1.24) F A-417", "y": "", "lot": "", "raw": ""}, {"s": "02723", "m": "TT8022 ART", "c": "MEDINE", "p": "MAURITIUS", "man": "08687 - TT8022 ART - R01 - ENG.pdf", "ct": "Robert Koening", "cm": "F A-870", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "TT8022 ART/BR (ABACAXI)", "c": "TERRA", "p": "MAURITIUS", "man": "03091 - TT 8022 BR PT - EN.pdf", "ct": "Robert Koening", "cm": "REPORTES", "y": "", "lot": "9BS03C06", "raw": "9BS03C06"}, {"s": "00199", "m": "FERTIMAX ARTICULATED", "c": "TERRA", "p": "MAURITIUS", "man": "14370 - FERTIMAX ARTICULATED.pdf", "ct": "Robert Koening", "cm": "FERTILIZER GANGS SERIAL 1622/1623/1624", "y": "2024", "lot": "9BS01FX099", "raw": ""}, {"s": "02813", "m": "RTB 5000", "c": "TERRA", "p": "MAURITIUS", "man": "15150 - RTB 5000 DUMP TRAILER.pdf", "ct": "Robert Koening", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02814", "m": "RTB 5000", "c": "TERRA", "p": "MAURITIUS", "man": "15150 - RTB 5000 DUMP TRAILER.pdf", "ct": "Robert Koening", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "00279", "m": "TT8022 ART/BR (ABACAXI)", "c": "TERRA", "p": "MAURITIUS", "man": "03091 - TT 8022 BR PT - EN.pdf", "ct": "Robert Koening", "cm": "", "y": "2025", "lot": "9BS03C126", "raw": ""}, {"s": "00127", "m": "FERTIMAX DUAL", "c": "DANGOTE - SAVANNAH", "p": "NIGERIA", "man": "15870 - Fertimax Dual .pdf", "ct": "Sylvian Chinnaya", "cm": "", "y": "", "lot": "9BS01FX057", "raw": ""}, {"s": "00126", "m": "FERTIMAX DUAL", "c": "DANGOTE - SAVANNAH", "p": "NIGERIA", "man": "15870 - Fertimax Dual .pdf", "ct": "Sylvian Chinnaya", "cm": "", "y": "", "lot": "9BS01FX056", "raw": ""}, {"s": "02516", "m": "TT8022 COMPACT", "c": "BAGAMOYO", "p": "TANZANIA", "man": "09305 - TT 8022 COMPACT 01.pdf", "ct": "Chandrasekhar Nutangi", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "AV COLOSSUS 10000", "c": "BAGAMOYO", "p": "TANZANIA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02626", "m": "RASTRA G.A.R. 4300 DE 24 DISCOS", "c": "GREEN FUEL", "p": "ZIMBABWE", "man": "10331 - RASTRA GAR 4000 series (ENG).pdf", "ct": "Patrick Gwaendepi", "cm": "FALLAS EN SOLDADURA", "y": "", "lot": "", "raw": ""}, {"s": "02502", "m": "RASTRA G.A.W.-T 6200 DE 80+4 DISCOS", "c": "GREEN FUEL", "p": "ZIMBABWE", "man": "18036 - GAWT-6200 C - SPARE PARTS.pdf", "ct": "Patrick Gwaendepi", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "01717", "m": "NEOZAF SM 6000", "c": "AZUCARERA TRES VALLES", "p": "HONDURAS", "man": "manual neozaf 6000 - repuestos.pdf", "ct": "Hillary Sauceda", "cm": "Maquina vendida a AZUCARERA CHUMBAGUA.", "y": "", "lot": "", "raw": ""}, {"s": "01298", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01299", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01300", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01301", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01302", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01303", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01306", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01307", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01310", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01311", "m": "CUERPO ABONADOR FERTIMAX", "c": "LA CHOLUTECA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "10 UNIDADES (2023)", "y": "2023", "lot": "", "raw": ""}, {"s": "01717", "m": "NEOZAF TT 8022", "c": "COMPAÑIA AZUCARERA CHUMBAGUA", "p": "HONDURAS", "man": "Manual NEOZAF 6000.pdf", "ct": "Antyonio Ayllan +504 3327-6749", "cm": "Plantadora comprada a AZUCARERA TRES VALLES.", "y": "", "lot": "", "raw": ""}, {"s": "00347", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00348", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00349", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00350", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00351", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00352", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00353", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00354", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00355", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00356", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00357", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": "00358", "m": "CUERPO ABONADOR FERTIMAX", "c": "AZUCARERA LA GRECIA", "p": "HONDURAS", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "12 UNIDADES (2020)", "y": "2020", "lot": "", "raw": ""}, {"s": null, "m": "REPUESTOS", "c": "COGUMA", "p": "GUATEMALA", "man": "/", "ct": "Antonio Chacon\n+502 5511 4303", "cm": "", "y": "", "lot": "", "raw": "/"}, {"s": "01410", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01411", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01412", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01413", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01414", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01415", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01416", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01417", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01418", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01419", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01420", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01421", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01422", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01423", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01424", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01425", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01426", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01427", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01428", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "01429", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "20 UNIDADES (2023)", "y": "", "lot": "", "raw": ""}, {"s": "00567", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00568", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00569", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00570", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00571", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00572", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00573", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00574", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00575", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00576", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00577", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00578", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00579", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00580", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00581", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "00582", "m": "CUERPO ABONADOR FERTIMAX", "c": "COGUMA", "p": "GUATEMALA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2021)", "y": "", "lot": "", "raw": ""}, {"s": "02455", "m": "CANTERIZADOR GROOVE 1010", "c": "COGUMA", "p": "GUATEMALA", "man": "13750 - PREPARADOR DE SUELO CANTERIZADO GROOVE 1010 DESCEPADOR.pdf", "ct": "", "cm": "F A-318", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "TT 8022 COMPACT", "c": "SANTA ANA", "p": "GUATEMALA", "man": "REPUESTO Y DESPIECE NEOZAF 8022 - R06.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "00170", "m": "GROOVE 2008 C/SIST INTERROW", "c": "MAGDALENA", "p": "GUATEMALA", "man": "20319 - GROOVE 2008 - 150.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500\nJULIO SOLÍS / +502 4702 0972 (Amado de equipo en Coguma)", "cm": "- ADICIONAL: 20103 - SISTEMA SURCADOR.pdf\n- ADICIONAL: 18930 - INTERROW 2008-150 ES.pdf", "y": "", "lot": "9BS01FX032", "raw": ""}, {"s": "00169", "m": "GROOVE 2008 C/SIST INTERROW", "c": "MAGDALENA", "p": "GUATEMALA", "man": "20319 - GROOVE 2008 - 150.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500\nJULIO SOLÍS / +502 4702 0972 (Amado de equipo en Coguma)", "cm": "- ADICIONAL: 20103 - SISTEMA SURCADOR.pdf", "y": "", "lot": "9BS01FX081", "raw": ""}, {"s": "00277", "m": "TT8022 BR", "c": "MAGDALENA", "p": "GUATEMALA", "man": "03091 - TT 8022 BR - ES - REV 06.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2025", "lot": "9BS03C124", "raw": ""}, {"s": "00278", "m": "TT8022 BR", "c": "MAGDALENA", "p": "GUATEMALA", "man": "03091 - TT 8022 BR - ES - REV 06.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2025", "lot": "9BS03C125", "raw": ""}, {"s": "00285", "m": "TT8022 BR", "c": "MADRE TIERRA", "p": "GUATEMALA", "man": "03091 - TT 8022 BR - ES - REV 06.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2025", "lot": "9BS03C132", "raw": ""}, {"s": "00268", "m": "TT8022 BR", "c": "TULULÁ", "p": "GUATEMALA", "man": "03091 - TT 8022 BR - ES - REV 06.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2025", "lot": "9BS03C117", "raw": ""}, {"s": "00211", "m": "TT8022 BR", "c": "PANTALEÓN", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2024", "lot": "9BS03C085", "raw": ""}, {"s": null, "m": "TT8022 BR", "c": "PANTALEÓN", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "", "lot": "", "raw": "falta"}, {"s": "00214", "m": "TT8022 BR", "c": "PANTALEÓN", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2024", "lot": "9BS03C087", "raw": ""}, {"s": "00161", "m": "TT8022 BR", "c": "PANTALEÓN", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2023", "lot": "", "raw": ""}, {"s": "02145", "m": "TT 8022 COMPACT", "c": "PANTALEÓN", "p": "GUATEMALA", "man": "REPUESTO Y DESPIECE NEOZAF 8022 - R06.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02060", "m": "TT 8022 COMPACT", "c": "PANTALEÓN", "p": "GUATEMALA", "man": "REPUESTO Y DESPIECE NEOZAF 8022 - R06.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02061", "m": "TT 8022 COMPACT", "c": "PANTALEÓN", "p": "GUATEMALA", "man": "REPUESTO Y DESPIECE NEOZAF 8022 - R06.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "00207", "m": "TT8022 BR", "c": "LA UNION", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2024", "lot": "9BS03C081", "raw": ""}, {"s": "00206", "m": "TT8022 BR", "c": "LA UNION", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2024", "lot": "9BS03C080", "raw": ""}, {"s": "00204", "m": "TT8022 BR", "c": "LA UNION", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2024", "lot": "9BS03C0780", "raw": ""}, {"s": "00212", "m": "TT8022 BR", "c": "LA UNION", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2024", "lot": "9BSS03C086", "raw": ""}, {"s": "00210", "m": "TT8022 BR", "c": "PALO GORDO", "p": "GUATEMALA", "man": "03091 - TT 8022 BR PT -R03.pdf", "ct": "BYRON DE LA ROSA / +502 5931 6500", "cm": "", "y": "2024", "lot": "9BS03C084", "raw": ""}, {"s": null, "m": "TT 8022 COMPACT", "c": "INGENIO SANTANDER", "p": "BELIZE", "man": "09305 - TT 8022 COMPACT 01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02661", "m": "TT 8022 ART", "c": "MONTEROSA", "p": "NICARAGUA", "man": "08687 - TT8022 ART - R01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "TT 8022 ART", "c": "MONTEROSA", "p": "NICARAGUA", "man": "08687 - TT8022 ART - R01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "AÑO 2023"}, {"s": "02062", "m": "TT 8022 COMPACT", "c": "MONTEROSA", "p": "NICARAGUA", "man": "09305 - TT 8022 COMPACT 01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "TT 8022 COMPACT", "c": "MONTEROSA", "p": "NICARAGUA", "man": "09305 - TT 8022 COMPACT 01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "AÑO 2017"}, {"s": "00998", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "00999", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01000", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01001", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01002", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01003", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01004", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01005", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01006", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01007", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01008", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01009", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01010", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "01011", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTEROSA", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "14 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "00985", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTELIMAR", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "00991", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTELIMAR", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "00989", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTELIMAR", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": "00990", "m": "CUERPO ABONADOR FERTIMAX", "c": "MONTELIMAR", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2022) +", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "FERTIMAX PRO", "c": "CASUR", "p": "NICARAGUA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "NS-0067"}, {"s": null, "m": "FERTIMAX PRO", "c": "CASUR", "p": "NICARAGUA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "AÑO 2021"}, {"s": null, "m": "FERTIMAX PRO", "c": "CASUR", "p": "NICARAGUA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "NS-0065"}, {"s": null, "m": "FERTIMAX PRO", "c": "CASUR", "p": "NICARAGUA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "AÑO 2021"}, {"s": "00682", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00683", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00684", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00685", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00707", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00708", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00711", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00712", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00715", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00716", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00717", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00718", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00725", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00726", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00727", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": "00728", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2021", "lot": "", "raw": ""}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "", "lot": "", "raw": "S0200"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "", "lot": "", "raw": "S0201"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "", "lot": "", "raw": "S0202\n1282 - Año 2023"}, {"s": "01283", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2023", "lot": "", "raw": ""}, {"s": "01286", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2023", "lot": "", "raw": ""}, {"s": "01287", "m": "CUERPO ABONADOR FERTIMAX", "c": "SER", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES (2023) + 16 UNIDADES (2021) + 4 UNIDADES (2020)", "y": "2023", "lot": "", "raw": ""}, {"s": "00674", "m": "CUERPO ABONADOR FERTIMAX", "c": "TEODORO PICADO", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES", "y": "2021", "lot": "", "raw": ""}, {"s": "00675", "m": "CUERPO ABONADOR FERTIMAX", "c": "TEODORO PICADO", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES", "y": "2021", "lot": "", "raw": ""}, {"s": "00676", "m": "CUERPO ABONADOR FERTIMAX", "c": "TEODORO PICADO", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES", "y": "2021", "lot": "", "raw": ""}, {"s": "00677", "m": "CUERPO ABONADOR FERTIMAX", "c": "TEODORO PICADO", "p": "NICARAGUA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "4 UNIDADES", "y": "2021", "lot": "", "raw": ""}, {"s": null, "m": "ISOMOTION", "c": "CASSA", "p": "EL SALVADOR", "man": "18158.pdf", "ct": "", "cm": "3 UNIDADES (2023)", "y": "", "lot": "", "raw": "N/A"}, {"s": null, "m": "FERTIMAX PRO", "c": "CASSA", "p": "EL SALVADOR", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "F A-841.pdf AÑO 2023", "y": "", "lot": "9BS01FX076", "raw": "NS:0151 9BS01FX076-2023"}, {"s": null, "m": "FERTIMAX PRO", "c": "CASSA", "p": "EL SALVADOR", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "AÑO 2021", "y": "", "lot": "", "raw": "PRO 0061"}, {"s": null, "m": "FERTIMAX PRO", "c": "CASSA", "p": "EL SALVADOR", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "AÑO 2021", "y": "", "lot": "", "raw": "PRO 0060:"}, {"s": "00583", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00584", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00585", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00586", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00587", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00588", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00589", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00590", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00591", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00592", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00593", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00594", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00595", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00596", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00597", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00598", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00599", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00600", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00601", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00602", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00603", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00604", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00607", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00608", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00609", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": "00610", "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "26 UNIDADES (2021)", "y": "2021", "lot": "", "raw": ""}, {"s": null, "m": "FERTIMAX PANTOGRÁFICO", "c": "CASSA", "p": "EL SALVADOR", "man": "13989 - FertiMAX PANTOGRAFICO ES.pdf", "ct": "", "cm": "2020", "y": "", "lot": "9BS01FP003", "raw": "LOT 9BS01FP003 - ERIAL 0027 - YEAR 2020"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0181"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0182"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0183"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0184"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0185"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0186"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0187"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0188"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0189"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0190"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0191"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0192"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0193"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0194"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0195"}, {"s": null, "m": "CUERPO ABONADOR FERTIMAX", "c": "CASSA", "p": "EL SALVADOR", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2019)", "y": "", "lot": "", "raw": "S0196."}, {"s": "02877", "m": "TT 8022 ART", "c": "CASSA", "p": "EL SALVADOR", "man": "08687 - TT8022 ART - R01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "TT 8022 ART", "c": "CASSA", "p": "EL SALVADOR", "man": "08687 - TT8022 ART - R01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "AÑO 2025"}, {"s": "00898", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00899", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00900", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00901", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00902", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00903", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00904", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00905", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00906", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00907", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00908", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00909", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00910", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00911", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00912", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00913", "m": "CUERPO ABONADOR FERTIMAX", "c": "CATSA", "p": "COSTA RICA", "man": "11235 - CUERPO ABONADOR FERTIMAX - ES.pdf", "ct": "", "cm": "16 UNIDADES (2022)", "y": "2022", "lot": "", "raw": ""}, {"s": "00045", "m": "TT8022 BR", "c": "CATSA", "p": "COSTA RICA", "man": "03091 - TT 8022 BR ES -R02 (desde serie 31).pdf", "ct": "", "cm": "2020", "y": "", "lot": "9BS03C017", "raw": ""}, {"s": "00044", "m": "TT8022 BR", "c": "CATSA", "p": "COSTA RICA", "man": "03091 - TT 8022 BR ES -R02 (desde serie 31).pdf", "ct": "", "cm": "2020", "y": "", "lot": "9BS03C016", "raw": ""}, {"s": "00046", "m": "TT3000", "c": "INGENIO SAN RAFAEL", "p": "COSTA RICA", "man": "REPUESTO Y DESPIECE TT 3000 - R01.pdf", "ct": "", "cm": "AÑO 2020", "y": "", "lot": "9BS01C2219", "raw": ""}, {"s": null, "m": "VARIOS", "c": "IMECOL", "p": "COLOMBIA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "00144", "m": "FERTIMAX PRO C/ISOMOTION", "c": "MAYAGUEZ", "p": "COLOMBIA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "EXCESO DE PROFUNDIAD - DISCOS TRABADOS / REDUCCION DE ALTURA/ POSIBILIDAD DE OTRA DESCARGA ADICIONAL/ PANTALLA / OPERACION /  ELIMINACIÓN DE EXTENSORES/ DESARME DE CUERPOS/  CARPETA GENERAL", "y": "2023", "lot": "9BS01FX069", "raw": ""}, {"s": "02623", "m": "CANTERIZADOR GROOVE 2010 - 175\n20103 - SURCADOR", "c": "MAYAGUEZ", "p": "COLOMBIA", "man": "20903 - GROOVE 2010 - 175.pdf", "ct": "Juan Pablo Rebolledo", "cm": "PROPUESTAS DEL CLIENTE / OPERACION / MODIFICACIONES", "y": "", "lot": "", "raw": ""}, {"s": "00249", "m": "TT8022 BR", "c": "MAYAGUEZ", "p": "COLOMBIA", "man": "20488 - TT 8022 CO.pdf", "ct": "", "cm": "", "y": "2024", "lot": "", "raw": ""}, {"s": "02578", "m": "CANTERIZADOR GROOVE 2010 - 165", "c": "RIO PAILA", "p": "COLOMBIA", "man": "19430 - GROOVE 2010 - 165.pdf / 20103 - SURCADOR CANTERIZADOR.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02583", "m": "CANTERIZADOR GROOVE 2010 - 165\nCON SURCADOR 20103", "c": "RISARALDA", "p": "COLOMBIA", "man": "19430 - GROOVE 2010 - 165.pdf / 20103 - SURCADOR CANTERIZADOR.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02589", "m": "CANTERIZADOR GROOVE 2010 - 150 \nCON SURCADOR 20103", "c": "BIO ENERGY", "p": "COLOMBIA", "man": "18975 - GROOVE 2010 - 150.pdf/20103 - SURCADOR CANTERIZADOR.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02590", "m": "CANTERIZADOR GROOVE 2010 - 150 \nCON SURCADOR 20103", "c": "BIO ENERGY", "p": "COLOMBIA", "man": "18975 - GROOVE 2010 - 150.pdf/20103 - SURCADOR CANTERIZADOR.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02692", "m": "CANTERIZADOR GROOVE 2010 - 165\nCON SURCADOR 20103", "c": "BIO ENERGY", "p": "COLOMBIA", "man": "19430 - GROOVE 2010 - 165.pdf / 20103 - SURCADOR CANTERIZADOR.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "INTER ROW - 2008 - 165", "c": "CENICAÑA", "p": "COLOMBIA", "man": "18930 - INTERROW 2008 - 150 es.pdf", "ct": "Pedro Francisco Sanguino (Mecanico Agronomia) +57 305 2055963", "cm": "ENTREGADO 31/01/2024", "y": "", "lot": "9BS01FX085", "raw": "NS:0185 LOT 9BS01FX085"}, {"s": "00079", "m": "TT8022 BR", "c": "BIO ENERGY", "p": "COLOMBIA", "man": "20488 - TT 8022 CO.pdf", "ct": "", "cm": "", "y": "2022", "lot": "", "raw": ""}, {"s": "00078", "m": "TT8022 BR", "c": "BIO ENERGY", "p": "COLOMBIA", "man": "20488 - TT 8022 CO.pdf", "ct": "", "cm": "", "y": "2022", "lot": "", "raw": ""}, {"s": "00082", "m": "TT8022 BR", "c": "INCAUCA", "p": "COLOMBIA", "man": "20488 - TT 8022 CO.pdf", "ct": "", "cm": "", "y": "2022", "lot": "", "raw": ""}, {"s": "00139", "m": "TT8022 BR", "c": "MANUELITA", "p": "COLOMBIA", "man": "20488 - TT 8022 CO.pdf", "ct": "", "cm": "", "y": "2023", "lot": "", "raw": ""}, {"s": null, "m": "FERTIMAX PRO C/ISOMOTION", "c": "IMECOL", "p": "COLOMBIA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "00211", "m": "TT8022 BR", "c": "PROVIDENCIA", "p": "COLOMBIA", "man": "20488 - TT 8022 CO.pdf", "ct": "", "cm": "DAÑO EN BOMBA DE PULVERIZACIÓN", "y": "2024", "lot": "", "raw": ""}, {"s": null, "m": "VARIOS", "c": "FERREYROS", "p": "PERÚ", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "00211", "m": "VARIOS", "c": "IMECOL PERÚ", "p": "PERÚ", "man": "03091 - TT 8022 BR ES -R02 (desde serie 31).pdf", "ct": "", "cm": "", "y": "2024", "lot": "", "raw": ""}, {"s": null, "m": "TT8022 BR", "c": "ELITE SOLUTION", "p": "GUYANA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "FERTIMAX PRO", "c": "ORVAL", "p": "VENEZUELA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "FERTIMAX PRO", "c": "ORVAL", "p": "VENEZUELA", "man": "15350 - FertiMAX Pro_ESP.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "CULTIMAX", "c": "ORVAL", "p": "VENEZUELA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "CULTIMAX", "c": "ORVAL", "p": "VENEZUELA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "CULTIMAX", "c": "ORVAL", "p": "VENEZUELA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "CULTIMAX", "c": "ORVAL", "p": "VENEZUELA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "GROOVE 1010", "c": "ORVAL", "p": "VENEZUELA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "GROOVE 1010", "c": "ORVAL", "p": "VENEZUELA", "man": "", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "00025", "m": "PLANTADORA TT8022 BR", "c": "TAIWAN SUGAR COMPANY", "p": "TAIWAN", "man": "03091 - TT 8022 BR PT - EN.pdf", "ct": "Shirley huang", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": "02452", "m": "TT 8022 COMPACT", "c": "DIMASUR", "p": "MEXICO", "man": "09305 - TT 8022 COMPACT 01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": ""}, {"s": null, "m": "TT 8022 COMPACT", "c": "DIMASUR", "p": "MEXICO", "man": "09305 - TT 8022 COMPACT 01.pdf", "ct": "", "cm": "", "y": "", "lot": "", "raw": "AÑO 2021"}];
+const GEO = {
+ 'EGIPTO':{f:'🇪🇬',ll:[26.8,30.8],es:'Egipto',en:'Egypt'},
+ 'MAURITIUS':{f:'🇲🇺',ll:[-20.2,57.5],es:'Mauricio',en:'Mauritius'},
+ 'NIGERIA':{f:'🇳🇬',ll:[9.1,8.7],es:'Nigeria',en:'Nigeria'},
+ 'TANZANIA':{f:'🇹🇿',ll:[-6.4,34.9],es:'Tanzania',en:'Tanzania'},
+ 'ZIMBABWE':{f:'🇿🇼',ll:[-19,29.2],es:'Zimbabue',en:'Zimbabwe'},
+ 'COSTA DE MARFIL':{f:'🇨🇮',ll:[7.5,-5.5],es:'Costa de Marfil',en:'Ivory Coast'},
+ 'HONDURAS':{f:'🇭🇳',ll:[14.8,-86.6],es:'Honduras',en:'Honduras'},
+ 'GUATEMALA':{f:'🇬🇹',ll:[15.5,-90.3],es:'Guatemala',en:'Guatemala'},
+ 'BELIZE':{f:'🇧🇿',ll:[17.2,-88.7],es:'Belice',en:'Belize'},
+ 'NICARAGUA':{f:'🇳🇮',ll:[12.9,-85.2],es:'Nicaragua',en:'Nicaragua'},
+ 'EL SALVADOR':{f:'🇸🇻',ll:[13.7,-88.9],es:'El Salvador',en:'El Salvador'},
+ 'COSTA RICA':{f:'🇨🇷',ll:[9.9,-84.2],es:'Costa Rica',en:'Costa Rica'},
+ 'COLOMBIA':{f:'🇨🇴',ll:[4.6,-74.1],es:'Colombia',en:'Colombia'},
+ 'PERÚ':{f:'🇵🇪',ll:[-9.2,-75],es:'Perú',en:'Peru'},
+ 'GUYANA':{f:'🇬🇾',ll:[4.9,-58.9],es:'Guyana',en:'Guyana'},
+ 'ECUADOR':{f:'🇪🇨',ll:[-1.8,-78.2],es:'Ecuador',en:'Ecuador'},
+ 'VENEZUELA':{f:'🇻🇪',ll:[6.4,-66.6],es:'Venezuela',en:'Venezuela'},
+ 'TAIWAN':{f:'🇹🇼',ll:[23.7,121],es:'Taiwán',en:'Taiwan'},
+ 'MEXICO':{f:'🇲🇽',ll:[23.6,-102.5],es:'México',en:'Mexico'},
+};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const T = {
-  es: {
-    title      : 'Kanban de Novedades',
-    filterLabel: 'Equipo:',
-    allBtn     : 'Todos',
-    empty      : 'Sin novedades',
-    close      : 'Cerrar',
-    mlType     : 'Tipo',
-    mlStatus   : 'Estado',
-    mlDate     : 'Fecha',
-    mlTech     : 'Técnico',
-    mlPhotos   : 'Fotos',
-    mapsLink   : '📍 Ver en Maps',
-    photosUnit : (n) => n+' foto'+(n>1?'s':'')+' en Drive',
-    mlManual   : 'Manual',
-    manualView : '📖 Ver online',
-    manualDl   : '⬇ Descargar',
-    noManual   : 'Sin manual cargado',
-    adminTitle : '📚 Manuales por Modelo',
-    adminSave  : 'Guardar cambios',
-    adminPh    : 'URL del manual (Google Drive, Dropbox, PDF...)',
-    cols: {
-      'Pendiente' : 'Pendiente',
-      'En proceso': 'En proceso',
-      'En espera' : 'En espera',
-      'Resuelto'  : 'Resuelto',
-      'Cerrado'   : 'Cerrado',
-    },
-    types: {
-      'Falla'           : 'Falla',
-      'Mantenimiento'   : 'Mantenimiento',
-      'Puesta en marcha': 'Puesta en marcha',
-      'Seguimiento'     : 'Seguimiento',
-      'Consulta técnica': 'Consulta técnica',
-      'Otro'            : 'Otro',
-    }
-  },
-  en: {
-    title      : 'Field Events Kanban',
-    filterLabel: 'Machine:',
-    allBtn     : 'All',
-    empty      : 'No events',
-    close      : 'Close',
-    mlType     : 'Type',
-    mlStatus   : 'Status',
-    mlDate     : 'Date',
-    mlTech     : 'Technician',
-    mlPhotos   : 'Photos',
-    mapsLink   : '📍 View on Maps',
-    photosUnit : (n) => n+' photo'+(n>1?'s':'')+' in Drive',
-    mlManual   : 'Manual',
-    manualView : '📖 View online',
-    manualDl   : '⬇ Download',
-    noManual   : 'No manual loaded',
-    adminTitle : '📚 Manuals by Model',
-    adminSave  : 'Save changes',
-    adminPh    : 'Manual URL (Google Drive, Dropbox, PDF...)',
-    cols: {
-      'Pendiente' : 'Pending',
-      'En proceso': 'In Progress',
-      'En espera' : 'On Hold',
-      'Resuelto'  : 'Resolved',
-      'Cerrado'   : 'Closed',
-    },
-    types: {
-      'Falla'           : 'Failure',
-      'Mantenimiento'   : 'Maintenance',
-      'Puesta en marcha': 'Commissioning',
-      'Seguimiento'     : 'Follow-up',
-      'Consulta técnica': 'Technical Query',
-      'Otro'            : 'Other',
-    }
-  }
+ es:{title:'Kanban de Novedades',empty:'Sin novedades',close:'Cerrar',mlType:'Tipo',mlStatus:'Estado',mlDate:'Fecha',mlTech:'Técnico',mlPhotos:'Fotos',
+  mapsLink:'📍 Ver en Maps',photosUnit:n=>n+' foto'+(n>1?'s':'')+' en Drive',mlManual:'Manual',manualView:'📖 Ver online',manualDl:'⬇ Descargar',noManual:'Sin manual cargado',
+  adminTitle:'📚 Manuales por Modelo',adminSave:'Guardar cambios',adminPh:'URL del manual (Drive, Dropbox, PDF…)',
+  tabK:'Kanban',tabE:'Equipos',tabM:'Mapa',all:'Todos',search:'Buscar serie, cliente o modelo…',machines:'equipos',
+  na:'S/N a confirmar',contact:'Contacto',comments:'Comentarios',year:'Año',lot:'Lote',manualFile:'Archivo de manual',novs:'Novedades',none:'Sin novedades',
+  seeList:'Ver equipos',seeMap:'🗺 Ver en el mapa',origRaw:'Dato original',
+  cols:{'Pendiente':'Pendiente','En proceso':'En proceso','En espera':'En espera','Resuelto':'Resuelto','Cerrado':'Cerrado'},
+  types:{'Falla':'Falla','Mantenimiento':'Mantenimiento','Puesta en marcha':'Puesta en marcha','Seguimiento':'Seguimiento','Consulta técnica':'Consulta técnica','Otro':'Otro'}},
+ en:{title:'Field Events Kanban',empty:'No events',close:'Close',mlType:'Type',mlStatus:'Status',mlDate:'Date',mlTech:'Technician',mlPhotos:'Photos',
+  mapsLink:'📍 View on Maps',photosUnit:n=>n+' photo'+(n>1?'s':'')+' in Drive',mlManual:'Manual',manualView:'📖 View online',manualDl:'⬇ Download',noManual:'No manual loaded',
+  adminTitle:'📚 Manuals by Model',adminSave:'Save changes',adminPh:'Manual URL (Drive, Dropbox, PDF…)',
+  tabK:'Kanban',tabE:'Machines',tabM:'Map',all:'All',search:'Search serial, client or model…',machines:'machines',
+  na:'S/N to confirm',contact:'Contact',comments:'Comments',year:'Year',lot:'Lot',manualFile:'Manual file',novs:'Field events',none:'No events',
+  seeList:'View machines',seeMap:'🗺 View on map',origRaw:'Original value',
+  cols:{'Pendiente':'Pending','En proceso':'In Progress','En espera':'On Hold','Resuelto':'Resolved','Cerrado':'Closed'},
+  types:{'Falla':'Failure','Mantenimiento':'Maintenance','Puesta en marcha':'Commissioning','Seguimiento':'Follow-up','Consulta técnica':'Technical Query','Otro':'Other'}}
 };
-let lang = 'es';
+let lang='es', country='all', view='kanban', activeMap=null, mapReady=false;
 
-function setLang(l, btn){
-  lang = l;
-  document.getElementById('root').lang = l;
-  document.querySelectorAll('.ltbtn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  applyLangUI();
-  renderBoard();
-}
+/* ---- datos ---- */
+const MBYS={}; REG.forEach(m=>{ if(m.s && !MBYS[m.s]) MBYS[m.s]=m; });
+const SAMPLE_OLD={ /* equipos de ejemplo del Kanban que no estén en el registro */
+ '02877':{m:'TT 8022 ART',c:'CASSA',p:'EL SALVADOR'},'00285':{m:'TT 8022 COMPACT',c:'Madre Tierra',p:'GUATEMALA'},
+ '02951':{m:'TT 8022 ART',c:'COGUMA',p:'COSTA RICA'},'01845':{m:'TT 8022 BR',c:'IMECOL',p:'COLOMBIA'},'01201':{m:'TT 8022 COMPACT',c:'SOMDIA',p:'COSTA DE MARFIL'}};
+function machineOf(sn){ const m=MBYS[sn]||SAMPLE_OLD[sn]; if(!m) return {m:'',c:'',p:''}; return m; }
+const counts={}; REG.forEach(m=>{counts[m.p]=(counts[m.p]||0)+1;});
+const COUNTRIES=Object.keys(counts).filter(k=>GEO[k]).sort((a,b)=>counts[b]-counts[a]);
+const cname=k=>(GEO[k]?GEO[k][lang]:k);
+const cflag=k=>(GEO[k]?GEO[k].f:'🏳️');
 
-function applyLangUI(){
-  const t = T[lang];
-  document.getElementById('topbar-title').textContent   = t.title;
-  document.getElementById('filter-label').textContent   = t.filterLabel;
-  document.getElementById('btn-all').textContent        = t.allBtn;
-  document.getElementById('ml-type').textContent        = t.mlStatus;
-  document.getElementById('ml-etype').textContent       = t.mlType;
-  document.getElementById('ml-date').textContent        = t.mlDate;
-  document.getElementById('ml-tech').textContent        = t.mlTech;
-  document.getElementById('ml-photos').textContent      = t.mlPhotos;
-  document.getElementById('modal-close-btn').textContent  = '✕ '+t.close;
-  document.getElementById('modal-close-main').textContent = t.close;
-  const gpsLink = document.getElementById('m-gps-link');
-  if(gpsLink) gpsLink.textContent = t.mapsLink;
-}
-
-const MACHINES = {
-  '02877':{ model:'TT 8022 ART',    client:'CASSA',         country:'🇸🇻 El Salvador' },
-  '02452':{ model:'TT 8022 ART',    client:'DIMASUR',       country:'🇲🇽 México' },
-  '00285':{ model:'TT 8022 COMPACT',client:'Madre Tierra',  country:'🇬🇹 Guatemala' },
-  '00025':{ model:'TT 8022 BR',     client:'Taiwan Sugar',  country:'🇹🇼 Taiwán' },
-  '02951':{ model:'TT 8022 ART',    client:'COGUMA',        country:'🇨🇷 Costa Rica' },
-  '01845':{ model:'TT 8022 BR',     client:'IMECOL',        country:'🇨🇴 Colombia' },
-  '01201':{ model:'TT 8022 COMPACT',client:'SOMDIA',        country:'🇩🇴 Rep. Dom.' },
-};
-
-const TYPE_META = {
-  'Falla'           :{ icon:'🔴', badge:'bf'  },
-  'Mantenimiento'   :{ icon:'🔧', badge:'bm'  },
-  'Puesta en marcha':{ icon:'🚀', badge:'bpm' },
-  'Seguimiento'     :{ icon:'📋', badge:'bs'  },
-  'Consulta técnica':{ icon:'❓', badge:'bco' },
-  'Otro'            :{ icon:'📝', badge:'bot' },
-};
-
-const COLS = [
-  { key:'Pendiente',  cls:'col-pend', icon:'📌', badge:'bp'  },
-  { key:'En proceso', cls:'col-proc', icon:'⚙️', badge:'bpr' },
-  { key:'En espera',  cls:'col-wait', icon:'⏳', badge:'bw'  },
-  { key:'Resuelto',   cls:'col-res',  icon:'✅', badge:'bres'},
-  { key:'Cerrado',    cls:'col-clo',  icon:'🔒', badge:'bclo'},
-];
-
-const NOVEDADES = [
+const TYPE_META={'Falla':{icon:'🔴'},'Mantenimiento':{icon:'🔧'},'Puesta en marcha':{icon:'🚀'},'Seguimiento':{icon:'📋'},'Consulta técnica':{icon:'❓'},'Otro':{icon:'📝'}};
+const COLS=[{key:'Pendiente',cls:'col-pend',icon:'📌',badge:'bp'},{key:'En proceso',cls:'col-proc',icon:'⚙️',badge:'bpr'},{key:'En espera',cls:'col-wait',icon:'⏳',badge:'bw'},{key:'Resuelto',cls:'col-res',icon:'✅',badge:'bres'},{key:'Cerrado',cls:'col-clo',icon:'🔒',badge:'bclo'}];
+const NOVEDADES=[
   { id:'n1', serial:'02877', date:'2026-12-01', type:'Falla', status:'En proceso',
     desc   :'Bomba hidráulica sin presión en circuito principal. Equipo parado en campo. Presión en manómetro: 0 bar. Posible falla en bomba o válvula de alivio.',
     desc_en:'Hydraulic pump with no pressure on main circuit. Machine stopped in field. Gauge reading: 0 bar. Possible pump or relief valve failure.',
@@ -395,223 +364,119 @@ const NOVEDADES = [
     user:'Carlos Méndez', photos:3, gps:{lat:9.7489, lng:-83.7534} },
 ];
 
-let activeFilter = 'all';
-let dragSrc = null;
+/* ---- idioma / vistas ---- */
+function setLang(l,btn){lang=l;document.getElementById('root').lang=l;document.querySelectorAll('.ltbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');applyLangUI();renderAll();}
+function applyLangUI(){const t=T[lang];
+ document.getElementById('tab-kanban').textContent=t.tabK;document.getElementById('tab-equipos').textContent=t.tabE;document.getElementById('tab-mapa').textContent=t.tabM;
+ document.getElementById('q').placeholder=t.search;
+ document.getElementById('ml-type').textContent=t.mlStatus;document.getElementById('ml-etype').textContent=t.mlType;document.getElementById('ml-date').textContent=t.mlDate;
+ document.getElementById('ml-tech').textContent=t.mlTech;document.getElementById('ml-photos').textContent=t.mlPhotos;
+ document.getElementById('modal-close-btn').textContent='✕ '+t.close;document.getElementById('modal-close-main').textContent=t.close;}
+function showView(v){view=v;
+ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('show',e.id==='v-'+v));
+ document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.dataset.v===v));
+ if(v==='mapa'){initMap();setTimeout(()=>{activeMap&&activeMap.invalidateSize();focusMap();},60);}
+ renderAll();}
+function setCountry(k){country=k;renderFlags();renderAll();if(view==='mapa')focusMap();}
+function renderAll(){renderFlags();if(view==='kanban')renderBoard();if(view==='equipos')renderList();}
 
-function getFiltered(){
-  if(activeFilter==='all') return NOVEDADES;
-  return NOVEDADES.filter(n=>n.serial===activeFilter);
-}
+/* ---- banderas ---- */
+function renderFlags(){const t=T[lang];const fb=document.getElementById('flagbar');
+ const cs=country; let h=`<button class="fl ${cs==='all'?'active':''}" onclick="setCountry('all')"><span class="fe">🌍</span><span>${t.all}</span><span class="fc">${REG.length}</span></button>`;
+ COUNTRIES.forEach(k=>{h+=`<button class="fl ${cs===k?'active':''}" title="${esc(cname(k))}" onclick="setCountry('${k}')"><span class="fe">${GEO[k].f}</span><span class="fc">${counts[k]}</span></button>`;});
+ fb.innerHTML=h;}
 
-function buildFilters(){
-  const f = document.getElementById('filters');
-  const serials = [...new Set(NOVEDADES.map(n=>n.serial))].sort();
-  serials.forEach(s=>{
-    const m = MACHINES[s];
-    const btn = document.createElement('button');
-    btn.className='fbtn';
-    btn.dataset.serial=s;
-    btn.textContent=s+(m?` ${m.country.split(' ')[0]}`:'');
-    btn.onclick=()=>filterBy(btn,s);
-    f.appendChild(btn);
-  });
-}
+/* ---- equipos ---- */
+function renderList(){const t=T[lang];const q=document.getElementById('q').value.trim().toLowerCase();
+ let L=REG.filter(m=>country==='all'||m.p===country);
+ if(q) L=L.filter(m=>[m.s,m.c,m.m,m.raw,m.lot,cname(m.p)].join(' ').toLowerCase().includes(q));
+ L.sort((a,b)=>(a.s?0:1)-(b.s?0:1)||String(a.s).localeCompare(String(b.s)));
+ document.getElementById('reg-count').textContent=L.length+' '+t.machines;
+ document.getElementById('list').innerHTML=L.slice(0,400).map(m=>{const i=REG.indexOf(m);
+  return `<div class="row" onclick="openMM(${i})"><span class="rf">${cflag(m.p)}</span>
+   <span class="rs ${m.s?'':'na'}">${m.s?esc(m.s):'—'}</span>
+   <span class="rt"><div class="rm">${esc(m.m)}</div><div class="rc">${esc(m.c)}${m.y?' · '+esc(m.y):''}</div></span>
+   ${m.s?'':`<span class="tagna">${t.na}</span>`}</div>`;}).join('');}
+function openMM(i){const m=REG[i],t=T[lang];
+ document.getElementById('mm-serial').textContent=m.s||'—';
+ document.getElementById('mm-model').textContent=m.m;
+ document.getElementById('mm-client').textContent=cflag(m.p)+' '+m.c+' · '+cname(m.p);
+ const url=MANUALS[m.m]; const nv=m.s?NOVEDADES.filter(n=>n.serial===m.s):[];
+ let h='';
+ if(!m.s) h+=`<div class="mrow"><span class="ml">${t.na}</span><span class="mv">${esc(m.raw||'—')}</span></div>`;
+ if(m.y) h+=`<div class="mrow"><span class="ml">${t.year}</span><span class="mv">${esc(m.y)}</span></div>`;
+ if(m.lot) h+=`<div class="mrow"><span class="ml">${t.lot}</span><span class="mv" style="font-family:'IBM Plex Mono',monospace">${esc(m.lot)}</span></div>`;
+ if(m.ct) h+=`<div class="mrow"><span class="ml">${t.contact}</span><span class="mv">${esc(m.ct)}</span></div>`;
+ if(m.man) h+=`<div class="mrow"><span class="ml">${t.manualFile}</span><span class="mv">${esc(m.man)}</span></div>`;
+ h+=`<div class="mrow"><span class="ml">${t.mlManual}</span><span class="mv">${url?`<span class="manual-row"><a class="manual-btn view" href="${esc(url)}" target="_blank" rel="noopener">${t.manualView}</a></span>`:`<span class="manual-none">${t.noManual}</span>`}</span></div>`;
+ if(m.cm) h+=`<div class="mdesc">${esc(m.cm)}</div>`;
+ h+=`<div><div class="ml" style="font-size:11px;color:var(--t3);margin-bottom:2px">${t.novs}</div>`+(nv.length?nv.map(n=>`<div class="nv-line">${(TYPE_META[n.type]||{}).icon||''} ${esc(t.types[n.type]||n.type)} · ${esc(t.cols[n.status]||n.status)} · ${esc(n.date.split('-').reverse().join('/'))}</div>`).join(''):`<div class="nv-line">${t.none}</div>`)+`</div>`;
+ h+=`<button class="mbtn" onclick="closeMM();setCountry('${m.p}');showView('mapa')">${t.seeMap}</button>`;
+ document.getElementById('mm-body').innerHTML=h;document.getElementById('mm-overlay').classList.add('show');}
+function closeMM(e){if(!e||e.target.id==='mm-overlay')document.getElementById('mm-overlay').classList.remove('show');}
 
-function filterBy(btn, serial){
-  document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  activeFilter=serial;
-  renderBoard();
-}
+/* ---- mapa ---- */
+function initMap(){if(mapReady)return;if(typeof L==='undefined'){document.getElementById('map').innerHTML='<div style="padding:24px;color:var(--t3)">Sin conexión: el mapa necesita internet.</div>';return;}mapReady=true;
+ activeMap=L.map('map',{worldCopyJump:true,minZoom:2,zoomControl:true}).setView([15,-30],2);
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',maxZoom:12}).addTo(activeMap);
+ COUNTRIES.forEach(k=>{const g=GEO[k];
+  const mk=L.marker(g.ll,{icon:L.divIcon({className:'',html:`<div class="mk"><span>${g.f}</span>${counts[k]}</div>`,iconSize:[0,0]})}).addTo(activeMap);
+  mk.on('click',()=>{const t=T[lang];
+   const models={};REG.filter(m=>m.p===k).forEach(m=>models[m.m]=(models[m.m]||0)+1);
+   const top=Object.entries(models).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,b])=>esc(a)+' ×'+b).join('<br>');
+   mk.bindPopup(`<div class="pop-t">${g.f} ${esc(g[lang])} — ${counts[k]} ${t.machines}</div><div class="pop-s">${top}</div><button class="pop-b" onclick="setCountry('${k}');showView('equipos')">${t.seeList}</button>`).openPopup();});
+ });}
+function focusMap(){if(!activeMap)return;if(country==='all')activeMap.flyTo([15,-30],2,{duration:.6});else if(GEO[country])activeMap.flyTo(GEO[country].ll,5,{duration:.6});}
 
-function renderBoard(){
-  const board = document.getElementById('board');
-  board.innerHTML='';
-  const data = getFiltered();
+/* ---- Kanban ---- */
+function filteredNov(){return country==='all'?NOVEDADES:NOVEDADES.filter(n=>machineOf(n.serial).p===country);}
+function renderBoard(){const board=document.getElementById('board');board.innerHTML='';const data=filteredNov();
+ COLS.forEach(col=>{const cards=data.filter(n=>n.status===col.key);const el=document.createElement('div');el.className='col '+col.cls;
+  el.innerHTML=`<div class="col-head"><span class="col-icon">${col.icon}</span><span class="col-name">${esc(T[lang].cols[col.key])}</span><span class="col-cnt">${cards.length}</span></div><div class="col-body">${cards.length?'':`<div class="col-empty">${T[lang].empty}</div>`}</div>`;
+  const body=el.querySelector('.col-body');
+  body.addEventListener('dragover',e=>{e.preventDefault();});
+  body.addEventListener('drop',e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');const nv=NOVEDADES.find(n=>n.id===id);if(nv&&nv.status!==col.key){nv.status=col.key;renderBoard();}});
+  cards.forEach(nv=>{const m=machineOf(nv.serial);const card=document.createElement('div');card.className='card';card.draggable=true;card.dataset.id=nv.id;
+   const d=nv['desc_'+lang]||nv.desc;const tm=TYPE_META[nv.type]||{icon:''};
+   card.innerHTML=`${nv.gps?'<span class="card-gps">📍</span>':''}<div class="card-typetag">${tm.icon} ${esc(T[lang].types[nv.type]||nv.type)}</div>
+    <div class="card-serial">${esc(nv.serial)}</div><div class="card-model">${esc(m.m)}</div><div class="card-client">${esc(m.c||'—')}</div>
+    <div class="card-country">${cflag(m.p)} ${esc(cname(m.p))}</div>
+    <div class="card-desc">${esc(d.substring(0,90))}${d.length>90?'…':''}</div>
+    <div class="card-foot"><span class="card-tech">👤 ${esc(nv.user)}</span><span class="card-date">${nv.date.split('-').reverse().join('/')}</span></div>
+    ${nv.photos?`<div class="card-photos">📸 ${T[lang].photosUnit(nv.photos)}</div>`:''}`;
+   card.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',nv.id);card.classList.add('dragging');});
+   card.addEventListener('dragend',()=>card.classList.remove('dragging'));
+   card.addEventListener('click',()=>openModal(nv,m,col));body.appendChild(card);});
+  board.appendChild(el);});}
+function openModal(nv,m,col){const t=T[lang];
+ document.getElementById('m-serial').textContent=nv.serial;document.getElementById('m-model').textContent=m.m||'';
+ document.getElementById('m-client').textContent=(m.c||'')+(m.p?' · '+cflag(m.p)+' '+cname(m.p):'');
+ const b=document.getElementById('m-badge');b.textContent=col.icon+' '+t.cols[col.key];b.className='mbadge '+col.badge;
+ document.getElementById('m-date').textContent=nv.date.split('-').reverse().join('/');document.getElementById('m-tech').textContent=nv.user;
+ document.getElementById('m-desc').textContent=nv['desc_'+lang]||nv.desc;
+ document.getElementById('m-etype').textContent=((TYPE_META[nv.type]||{}).icon||'')+' '+(t.types[nv.type]||nv.type);
+ applyLangUI();
+ const gr=document.getElementById('m-gps-row'),pr=document.getElementById('m-photos-row');
+ if(nv.gps){gr.style.display='flex';const gl=document.getElementById('m-gps-link');gl.href='https://maps.google.com/?q='+nv.gps.lat+','+nv.gps.lng;gl.textContent=t.mapsLink;}else gr.style.display='none';
+ if(nv.photos){pr.style.display='flex';document.getElementById('m-photos').textContent=t.photosUnit(nv.photos);}else pr.style.display='none';
+ const url=MANUALS[m.m];document.getElementById('ml-manual').textContent=t.mlManual;
+ document.getElementById('m-manual-content').innerHTML=url?`<span class="manual-row"><a class="manual-btn view" href="${esc(url)}" target="_blank" rel="noopener">${t.manualView}</a></span>`:`<span class="manual-none">${t.noManual}</span>`;
+ document.getElementById('overlay').classList.add('show');}
+function closeModal(e){if(!e||e.target.id==='overlay'||!e.target.closest('.modal'))document.getElementById('overlay').classList.remove('show');}
 
-  COLS.forEach(col=>{
-    const cards = data.filter(n=>n.status===col.key);
-    const colEl = document.createElement('div');
-    colEl.className=`col ${col.cls}`;
-    colEl.dataset.type=col.key;
-    const colLabel = T[lang].cols[col.key] || col.key;
-    colEl.innerHTML=`
-      <div class="col-head">
-        <span class="col-icon">${col.icon}</span>
-        <span class="col-name">${colLabel}</span>
-        <span class="col-cnt">${cards.length}</span>
-      </div>
-      <div class="col-body" id="cb-${col.key.replace(/\s/g,'-')}">${
-        cards.length===0?`<div class="col-empty">${T[lang].empty}</div>`:''
-      }</div>`;
+/* ---- manuales (localStorage) ---- */
+const MODELS=[...new Set(REG.map(m=>m.m))].sort();
+let MANUALS={};try{MANUALS=JSON.parse(localStorage.getItem('tt-manuals')||'{}');}catch(e){}
+function openAdmin(){const t=T[lang];document.getElementById('admin-title').textContent=t.adminTitle;const body=document.getElementById('admin-body');body.innerHTML='';
+ MODELS.forEach((model,i)=>{const r=document.createElement('div');r.className='admin-row';
+  r.innerHTML=`<label class="admin-label">${esc(model)}</label><input class="admin-input" id="inp-${i}" type="url" placeholder="${esc(t.adminPh)}" value="${esc(MANUALS[model]||'')}">`;body.appendChild(r);});
+ const sb=document.createElement('button');sb.className='admin-save';sb.textContent=t.adminSave;
+ sb.onclick=()=>{MODELS.forEach((model,i)=>{const v=document.getElementById('inp-'+i).value.trim();if(v)MANUALS[model]=v;else delete MANUALS[model];});
+  try{localStorage.setItem('tt-manuals',JSON.stringify(MANUALS));}catch(e){}closeAdmin();};
+ body.appendChild(sb);document.getElementById('admin-overlay').classList.add('show');}
+function closeAdmin(e){if(!e||e.target.id==='admin-overlay'||!e.target.closest('.admin-modal'))document.getElementById('admin-overlay').classList.remove('show');}
 
-    const body = colEl.querySelector('.col-body');
-
-    body.addEventListener('dragover', e=>{
-      e.preventDefault();
-      e.dataTransfer.dropEffect='move';
-      colEl.querySelector('.col-body').classList.add('drag-over-col');
-    });
-    body.addEventListener('dragleave', ()=>{
-      body.classList.remove('drag-over-col');
-    });
-    body.addEventListener('drop', e=>{
-      e.preventDefault();
-      body.classList.remove('drag-over-col');
-      if(dragSrc && dragSrc.dataset.id){
-        const nv = NOVEDADES.find(n=>n.id===dragSrc.dataset.id);
-        if(nv && nv.status !== col.key){
-          nv.status = col.key;
-          renderBoard();
-        }
-      }
-    });
-
-    cards.forEach(nv=>{
-      const m = MACHINES[nv.serial]||{};
-      const card = document.createElement('div');
-      card.className='card';
-      card.draggable=true;
-      card.dataset.id=nv.id;
-      const dateShort = nv.date.split('-').reverse().join('/');
-      const descLang = nv['desc_'+lang] || nv.desc;
-      const tmeta = TYPE_META[nv.type]||{icon:''};
-      const typeLabel = T[lang].types?.[nv.type]||nv.type;
-      card.innerHTML=`
-        ${nv.gps?'<span class="card-gps">📍</span>':''}
-        <div class="card-typetag">${tmeta.icon} ${typeLabel}</div>
-        <div class="card-serial">${nv.serial}</div>
-        <div class="card-model">${m.model||''}</div>
-        <div class="card-client">${m.client||'—'}</div>
-        <div class="card-country">${m.country||''}</div>
-        <div class="card-desc">${descLang.substring(0,90)}${descLang.length>90?'…':''}</div>
-        <div class="card-foot">
-          <span class="card-tech">👤 ${nv.user}</span>
-          <span class="card-date">${dateShort}</span>
-        </div>
-        ${nv.photos?`<div class="card-photos">📸 ${T[lang].photosUnit(nv.photos)}</div>`:''}`;
-
-      card.addEventListener('dragstart', e=>{
-        dragSrc=card;
-        card.classList.add('dragging');
-        e.dataTransfer.effectAllowed='move';
-      });
-      card.addEventListener('dragend', ()=>{
-        card.classList.remove('dragging');
-        dragSrc=null;
-      });
-      card.addEventListener('click', ()=>openModal(nv, m, col));
-      body.appendChild(card);
-    });
-
-    board.appendChild(colEl);
-  });
-}
-
-function openModal(nv, m, col){
-  const t = T[lang];
-  const badgeClass = col.badge;
-  document.getElementById('m-serial').textContent = nv.serial;
-  document.getElementById('m-model').textContent   = m.model||'';
-  document.getElementById('m-client').textContent  = (m.client||'')+(m.country?' · '+m.country:'');
-  const badge = document.getElementById('m-badge');
-  badge.textContent = col.icon+' '+(t.cols[col.key]||col.key);
-  badge.className   = 'mbadge '+badgeClass;
-  document.getElementById('m-date').textContent  = nv.date.split('-').reverse().join('/');
-  document.getElementById('m-tech').textContent  = nv.user;
-  document.getElementById('m-desc').textContent  = nv['desc_'+lang] || nv.desc;
-  const tmetaM = TYPE_META[nv.type]||{icon:''};
-  document.getElementById('m-etype').textContent   = tmetaM.icon+' '+(t.types?.[nv.type]||nv.type);
-  document.getElementById('ml-type').textContent   = t.mlStatus;
-  document.getElementById('ml-etype').textContent  = t.mlType;
-  document.getElementById('ml-date').textContent   = t.mlDate;
-  document.getElementById('ml-tech').textContent   = t.mlTech;
-  document.getElementById('ml-photos').textContent = t.mlPhotos;
-  document.getElementById('modal-close-btn').textContent  = '✕ '+t.close;
-  document.getElementById('modal-close-main').textContent = t.close;
-  const gpsRow    = document.getElementById('m-gps-row');
-  const photosRow = document.getElementById('m-photos-row');
-  if(nv.gps){
-    gpsRow.style.display='flex';
-    const gl = document.getElementById('m-gps-link');
-    gl.href=`https://maps.google.com/?q=${nv.gps.lat},${nv.gps.lng}`;
-    gl.textContent = t.mapsLink;
-  } else { gpsRow.style.display='none'; }
-  if(nv.photos){
-    photosRow.style.display='flex';
-    document.getElementById('m-photos').textContent = t.photosUnit(nv.photos);
-  } else { photosRow.style.display='none'; }
-  const t2 = T[lang];
-  const manualRow = document.getElementById('m-manual-row');
-  const manualContent = document.getElementById('m-manual-content');
-  document.getElementById('ml-manual').textContent = t2.mlManual;
-  const manualUrl = MANUALS[m.model];
-  if(manualUrl){
-    manualRow.style.display='flex';
-    manualContent.innerHTML = `<span class="manual-row">
-      <a class="manual-btn view" href="${manualUrl}" target="_blank" rel="noopener">${t2.manualView}</a>
-      <a class="manual-btn dl" href="${manualUrl}" download target="_blank" rel="noopener">${t2.manualDl}</a>
-    </span>`;
-  } else {
-    manualRow.style.display='flex';
-    manualContent.innerHTML = `<span class="manual-none">${t2.noManual}</span>`;
-  }
-  document.getElementById('overlay').classList.add('show');
-}
-
-function closeModal(e){
-  if(!e || e.target.id==='overlay' || e.currentTarget.classList?.contains('modal-close') || !e.target.closest('.modal')){
-    document.getElementById('overlay').classList.remove('show');
-  }
-}
-
-/* ── MANUALS (localStorage) ── */
-const MODELS = [...new Set(Object.values(MACHINES).map(m=>m.model))];
-let MANUALS = {};
-try{ MANUALS = JSON.parse(localStorage.getItem('tt-manuals')||'{}'); }catch(e){}
-
-function saveManuals(){
-  try{ localStorage.setItem('tt-manuals', JSON.stringify(MANUALS)); }catch(e){}
-}
-
-function openAdmin(){
-  const t = T[lang];
-  document.getElementById('admin-title').textContent = t.adminTitle;
-  const body = document.getElementById('admin-body');
-  body.innerHTML = '';
-  MODELS.forEach(model=>{
-    const row = document.createElement('div');
-    row.className = 'admin-row';
-    row.innerHTML = `
-      <label class="admin-label">${model}</label>
-      <input class="admin-input" id="inp-${model.replace(/\s/g,'-')}" type="url"
-        placeholder="${t.adminPh}"
-        value="${MANUALS[model]||''}">`;
-    body.appendChild(row);
-  });
-  const saveBtn = document.createElement('button');
-  saveBtn.className = 'admin-save';
-  saveBtn.textContent = t.adminSave;
-  saveBtn.onclick = ()=>{
-    MODELS.forEach(model=>{
-      const val = document.getElementById('inp-'+model.replace(/\s/g,'-')).value.trim();
-      if(val) MANUALS[model]=val; else delete MANUALS[model];
-    });
-    saveManuals();
-    closeAdmin();
-  };
-  body.appendChild(saveBtn);
-  document.getElementById('admin-overlay').classList.add('show');
-}
-
-function closeAdmin(e){
-  if(!e || e.target.id==='admin-overlay' || !e.target.closest('.admin-modal')){
-    document.getElementById('admin-overlay').classList.remove('show');
-  }
-}
-
-buildFilters();
-renderBoard();
+applyLangUI();renderAll();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 </script>
 </body>
